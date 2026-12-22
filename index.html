@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ריתמו · תופים וחלילית</title>
-<meta name="theme-color" content="#EAF3FF">
+<title>ריתמו קואץ' · גרסת בדיקה</title>
+<meta name="theme-color" content="#FFB65C">
 <meta name="description" content="מאמן מוזיקה לילדים: תופים וחלילית. מקשיב, בודק ומוביל צעד אחר צעד.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ריתמו בדיקה">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -323,12 +324,15 @@ details.journey[open] summary::after{content:"▴"}
 .rdone .bigstars .stars{font-size:54px}
 @media (max-width:420px){.rnode.r1{transform:translateX(-40px)}.rnode.r3{transform:translateX(40px)}.fing{width:96px;height:264px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* test copy: a corner tag so it is never mistaken for the kids' Ritmo */
+.testbadge{position:fixed;top:max(6px,env(safe-area-inset-top,0px));left:6px;z-index:50;background:#FFB65C;color:#4A2500;font:600 12px/1 var(--f-display);padding:5px 9px;border-radius:999px;box-shadow:0 2px 0 rgba(0,0,0,.12);pointer-events:none;opacity:.92}
 </style>
 </head>
 <body>
 <canvas id="confetti"></canvas>
 <main id="app" aria-live="polite"></main>
 <div class="toast" id="toast" hidden></div>
+<div class="testbadge" id="testBadge" aria-hidden="true">גרסת בדיקה</div>
 <div class="updbar" id="updBar" hidden><span></span><button class="btn primary">עדכון</button></div>
 <button class="btn wizcancel" id="wizCancel" hidden>✕ ביטול</button>
 <noscript><p style="padding:20px">האפליקציה צריכה JavaScript כדי לעבוד.</p></noscript>

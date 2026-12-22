@@ -2,7 +2,7 @@
 import { SKILLS, UNITS } from './curriculum.js';
 import { audio } from './audio.js';
 
-const KEY = 'ritmo-coach-v1';
+const KEY = 'ritmocoach-v1'; // test copy: never the main app's key ('ritmo-coach-v1')
 let db = null;
 
 function blankProfile(name, avatar) {

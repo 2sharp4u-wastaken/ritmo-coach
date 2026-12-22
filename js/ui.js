@@ -86,10 +86,10 @@ export function mood(m) { const el = $('#mascot'); if (el) { el.classList.remove
 let voiceCfg = { on: true, rate: 1 }, heVoice = null, lastLine = '';
 export function setVoice(cfg) { voiceCfg = { ...voiceCfg, ...cfg }; }
 // A voice the parent picked on this device ('' = automatic, '-' = none: let the browser choose by language).
-let voiceChoice = ''; try { voiceChoice = localStorage.getItem('ritmo-voice') || ''; } catch (e) {}
+let voiceChoice = ''; try { voiceChoice = localStorage.getItem('ritmocoach-voice') || ''; } catch (e) {}
 export function hebrewVoices() { try { return speechSynthesis.getVoices().filter(v => /^(he|iw)/i.test(v.lang)); } catch (e) { return []; } }
 export function voiceChoiceName() { return voiceChoice; }
-export function chooseVoice(name) { voiceChoice = name; speechDead = false; voiceMode = 0; try { localStorage.removeItem('ritmo-voice-mode'); } catch (e) {} try { localStorage.setItem('ritmo-voice', name); } catch (e) {} pickVoice(); }
+export function chooseVoice(name) { voiceChoice = name; speechDead = false; voiceMode = 0; try { localStorage.removeItem('ritmocoach-voice-mode'); } catch (e) {} try { localStorage.setItem('ritmocoach-voice', name); } catch (e) {} pickVoice(); }
 function pickVoice() {
   const he = hebrewVoices();
   heVoice = voiceChoice === '-' ? null : he.find(v => v.name === voiceChoice) || he.find(v => /female|carmit|google/i.test(v.name)) || he[0] || null;
@@ -130,7 +130,7 @@ export function say(text, opts = {}) {
         pickVoice();
         const u = new SpeechSynthesisUtterance(text.replace(/[>›]/g, ''));
         u.lang = 'he-IL'; if (heVoice && voiceMode < 2) u.voice = heVoice; u.rate = voiceCfg.rate; u.pitch = voiceMode === 0 ? 1.12 : 1;
-        u.onstart = () => { started = true; if (voiceMode !== savedMode()) try { localStorage.setItem('ritmo-voice-mode', voiceMode); } catch (e) {} };
+        u.onstart = () => { started = true; if (voiceMode !== savedMode()) try { localStorage.setItem('ritmocoach-voice-mode', voiceMode); } catch (e) {} };
         u.onend = () => { if (!over) finish(); };
         u.onerror = e => { if (over) return; if (started || mine !== sayId || e.error === 'interrupted') finish(); else next(); };
         utter = u; // Chrome drops onend for utterances that get garbage-collected
@@ -190,7 +190,7 @@ export async function voiceTest(report) {
 }
 let sayId = 0, utter = null, lastCancel = 0, waitedVoices = false, speechDead = false;
 // How to speak: 0 = Hebrew voice, raised pitch; 1 = Hebrew voice, normal pitch; 2 = no voice, only lang.
-const savedMode = () => { try { return Math.min(2, +localStorage.getItem('ritmo-voice-mode') || 0); } catch (e) { return 0; } };
+const savedMode = () => { try { return Math.min(2, +localStorage.getItem('ritmocoach-voice-mode') || 0); } catch (e) { return 0; } };
 let voiceMode = savedMode();
 function cancelSpeech() { if (speechSynthesis.speaking || speechSynthesis.pending) { lastCancel = Date.now(); speechSynthesis.cancel(); } }
 // Chrome on Mac holds a new line in its own queue while the system synthesizer still reports "speaking"
