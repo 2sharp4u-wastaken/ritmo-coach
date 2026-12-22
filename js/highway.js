@@ -63,10 +63,10 @@ export class Highway {
     });
     if (!r) return;
     // notes
-    let curPos = -1;
+    let curPos = -1, curK = -1;
     for (const n of r.notes) {
       const y = yOf(n.t);
-      if (n.t <= now + 0.03) curPos = n.pos;
+      if (n.t <= now + 0.03) { curPos = n.pos; curK = n.k; }
       if (y < -40) break;
       if (this.demo && n.t <= now && !n._demoHit) { n._demoHit = true; this.flashes[n.hand] = nowMs; }
       if (n.match && n.t < now) continue;
@@ -80,7 +80,7 @@ export class Highway {
       g.fillStyle = '#fff'; g.font = `700 ${n.acc ? 22 : 18}px Fredoka, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(letter(n.hand), x, y + 1);
       g.globalAlpha = 1;
     }
-    if (curPos !== this.lastPos && now >= r.t0 - 0.02) { this.lastPos = curPos; this.onPos && this.onPos(curPos); }
+    if (curPos !== this.lastPos && now >= r.t0 - 0.02) { this.lastPos = curPos; this.onPos && this.onPos(curPos, curK); }
     // judgement pops
     this.pops.forEach(p => {
       const age = (nowMs - p.t) / 700; if (age > 1) return;

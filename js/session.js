@@ -6,6 +6,7 @@ import { planSession, afterLessonRound, afterTest, afterReview, targetOf, startO
 import * as store from './store.js';
 import { render, coachHTML, say, mood, $, esc, sleep, confetti, toast, confirmBox, keepAwake, starsHTML, stopSpeaking } from './ui.js';
 import { Highway } from './highway.js';
+import { notationSVG, skillBar, markNote } from './notation.js';
 import { calibrationFlow, ensureMic, applyCalib, micErrorHTML } from './calib.js';
 
 const ICON = { practice: '🔁', greet: '👋', miccheck: '🎤', warmup: '🔥', review: '🔁', remedial: '🎯', lesson: '🥁', test: '🏅', challenge: '⚡', summary: '🏁' };
@@ -190,14 +191,34 @@ export const kitSplit = p => p.settings.surface === 'kit' && (p.settings.kitHand
 function readyCard(sk, bpm, label) {
   const p = store.active();
   return `<div class="stagecard">
-      <div class="hwinfo"><span>${label} · ${esc(sk.title)}</span><span class="tnum">🥁 ${bpm}</span></div>
+      <div class="hwinfo"><span>${label} · ${esc(sk.title)}</span><span class="row" style="gap:8px">${notationToggle(p)}<span class="tnum">🥁 ${bpm}</span></span></div>
       ${p && kitSplit(p) ? (t => `<div class="kithands"><span class="${t}">${t} = טום</span><span class="${t === 'R' ? 'L' : 'R'}">${t === 'R' ? 'L' : 'R'} = סנר</span></div>`)(store.tomHand(p)) : ''}
-      <div class="sticking" id="sticking">${stickingHTML(sk)}</div>
+      ${stripHTML(sk, 'sticking')}
       <canvas class="hw" id="hw"></canvas>
       <p class="lookhint">${esc(sk.look)}</p>
     </div>
     <div class="row" style="justify-content:center" id="ctl"><button class="btn primary huge" id="play">מוכן? יאללה!</button></div>`;
 }
+// The bar above the highway: drum notation with sticking and counting, or the older row of R/L letters.
+// A per-player setting; notation is the default.
+const wantsNotation = p => !p || p.settings.notation !== false;
+function notationToggle(p) {
+  const on = wantsNotation(p);
+  return `<button class="ntoggle" id="ntoggle" aria-pressed="${on}" data-nomirror>${on ? 'אותיות' : '🎼 תווים'}</button>`;
+}
+function stripHTML(sk, id) {
+  const p = store.active();
+  return wantsNotation(p)
+    ? `<div class="notation" id="${id}" data-skill="${sk.id}">${notationSVG(skillBar(sk))}</div>`
+    : `<div class="sticking" id="${id}" data-skill="${sk.id}">${stickingHTML(sk)}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#ntoggle'); if (!b) return;
+  const p = store.active(); if (!p) return;
+  p.settings.notation = !wantsNotation(p); store.save();
+  b.outerHTML = notationToggle(p);
+  ['sticking', 'teachStrip'].forEach(id => { const el = document.getElementById(id); if (el) el.outerHTML = stripHTML(SKILL_BY_ID[el.dataset.skill], id); });
+});
 function stickingHTML(sk) {
   const cyc = parsePattern(sk.pattern);
   const reps = cyc.length === 1 ? 4 : cyc.length === 2 ? 4 : cyc.length === 4 ? 2 : 1;
@@ -212,7 +233,7 @@ async function playRoundFlow(S, sk, bpm, { kind, demo = false, beats = ROUND_BEA
   for (;;) {
     check(S);
     if (!$('#hw')) frame(S, readyCard(sk, bpm, kind === 'test' ? 'מבחן' : NAME[kind] || ''));
-    const hw = new Highway($('#hw'), { onPos: pos => highlight(sk, pos) });
+    const hw = new Highway($('#hw'), { onPos: (pos, k) => highlight(sk, pos, k) });
     hw.setRound(buildRound(sk, bpm, beats, audio.now() + 99, COUNT_IN), { demo }); hw.start();
     if (preSay) await say(preSay);
     if (!demo) await waitClick(S, 'play'); else await sleep(200);
@@ -227,8 +248,9 @@ async function playRoundFlow(S, sk, bpm, { kind, demo = false, beats = ROUND_BEA
     say('עצרנו. מוכן לנסות שוב?');
   }
 }
-function highlight(sk, pos) {
+function highlight(sk, pos, k) {
   const st = $('#sticking'); if (!st) return;
+  if (st.classList.contains('notation')) return markNote(st, pos < 0 ? -1 : k);
   const bs = st.querySelectorAll('b'); if (!bs.length) return;
   bs.forEach(b => b.classList.remove('on'));
   if (pos < 0) return;
@@ -330,8 +352,8 @@ async function lesson(S, step, sk) {
   if (step.testNow) { st.testNext = false; store.save(); return test(S, sk); }
   if (step.demo) {
     frame(S, `<div class="stagecard"><div class="hwinfo"><span>${step.isNew ? 'שיעור חדש' : 'תזכורת'}</span><span>${esc(sk.title)}</span></div>
-      <div class="sticking" id="teachStrip">${stickingHTML(sk)}</div><p class="lookhint">${esc(sk.look)}</p></div>`);
-    const strip = $('#teachStrip'); if (strip) strip.querySelectorAll('b').forEach(b => b.classList.add('on'));
+      ${stripHTML(sk, 'teachStrip')}<p class="lookhint">${esc(sk.look)}</p></div>`);
+    const strip = $('#teachStrip'); if (strip && !strip.classList.contains('notation')) strip.querySelectorAll('b').forEach(b => b.classList.add('on'));
     for (const line of sk.teach) { check(S); await say(line); await sleep(250); }
     check(S);
     frame(S, readyCard(sk, startOf(p, sk), 'הדגמה'));

@@ -324,6 +324,25 @@ details.journey[open] summary::after{content:"▴"}
 .rdone .bigstars .stars{font-size:54px}
 @media (max-width:420px){.rnode.r1{transform:translateX(-40px)}.rnode.r3{transform:translateX(40px)}.fing{width:96px;height:264px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* notation bar (drum staff with sticking and counting) */
+.notation{direction:ltr;background:rgba(255,255,255,.06);border-radius:14px;padding:6px 6px 2px}
+.ntn{display:block;width:100%;height:auto;max-height:170px}
+.ntn .sl{stroke:rgba(255,255,255,.55);stroke-width:1}
+.ntn .ink{fill:#fff;stroke:#fff}
+.ntn rect.ink,.ntn circle.ink{stroke:none}
+.ntn .ts{fill:#fff;font:700 15px var(--f-display);text-anchor:middle}
+.ntn .hd{fill:#fff} .ntn .hd.x{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}
+.ntn .stem{stroke:#fff;stroke-width:1.4}
+.ntn .accm{fill:none;stroke:#FFC433;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.ntn .stk{font:700 15px var(--f-display);text-anchor:middle}
+.ntn .stk.R{fill:#FFB08A} .ntn .stk.L{fill:#A9C0FF}
+body.lefty .ntn .stk.R{fill:#A9C0FF} body.lefty .ntn .stk.L{fill:#FFB08A}
+.ntn .cnt{fill:rgba(255,255,255,.6);font:600 12px var(--f-display);text-anchor:middle} .ntn .cnt.beat{fill:#fff;font-size:13px}
+.ntn .nt.on .hd{fill:#FFC433} .ntn .nt.on .hd.x{fill:none;stroke:#FFC433}
+.ntn .nt.on .stk.R{fill:var(--right)} .ntn .nt.on .stk.L{fill:var(--left)}
+body.lefty .ntn .nt.on .stk.R{fill:var(--left)} body.lefty .ntn .nt.on .stk.L{fill:var(--right)}
+.ntn .nt.on .cnt{fill:#FFC433}
+.ntoggle{font:600 13px var(--f-display);color:#fff;background:rgba(255,255,255,.14);border-radius:999px;padding:4px 10px;min-height:30px}
 /* test copy: a corner tag so it is never mistaken for the kids' Ritmo */
 .testbadge{position:fixed;top:max(6px,env(safe-area-inset-top,0px));left:6px;z-index:50;background:#FFB65C;color:#4A2500;font:600 12px/1 var(--f-display);padding:5px 9px;border-radius:999px;box-shadow:0 2px 0 rgba(0,0,0,.12);pointer-events:none;opacity:.92}
 </style>
