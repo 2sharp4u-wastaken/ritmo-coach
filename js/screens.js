@@ -14,7 +14,9 @@ import { FILLS, FILL_BY_ID, fillState, fillsMenu, fillStars, FILL_GAME } from '.
 import { FEET, FOOT_BY_ID, footState, feetMenu, feetStars, FOOT_GAME } from './feet.js';
 import { LEVELS, LEVEL_BY_ID, levelState, recorderMenu, recorderStars } from './recorder.js';
 import { APP_VERSION, newerVersion, showUpdateBar } from './version.js';
+import { freePractice } from './practice.js';
 
+const fmtMin = sec => `היום: ${Math.floor(sec / 60)} דק׳ נגינה`;
 const AVATARS = ['🦊', '🐯', '🐼', '🦁', '🐸', '🐙', '🦖', '🐧'];
 
 export function route() {
@@ -174,6 +176,7 @@ export function home() {
     ['fills', '🥁', 'פילים', `${FILLS.length} פילים`, fillStars(p), FILLS.length * 3, 'g-fills'],
     // the hi-hat pedal is heard only through an electronic kit
     ...(p.settings.surface === 'kit' ? [['feet', '👟', 'רגליים', `${FEET.length} תרגילים`, feetStars(p), FEET.length * 3, 'g-feet']] : []),
+    ['free', '⏱️', 'תרגול חופשי', 'מטרונום וטיימר', null, null, 'g-free'],
     ['recorder', '🎵', 'חלילית', `${LEVELS.length} שלבים`, recorderStars(p), LEVELS.length * 3, 'g-rec'],
   ];
   render(`
@@ -204,7 +207,7 @@ export function home() {
     <h2>משחקים</h2>
     <div class="games">${games.map(([id, em, t, sub, s, max, cls]) => `<button class="gcard ${cls}" id="${id}">
       <span class="gem">${em}</span><b>${t}</b><small>${sub}</small>
-      <span class="gbar"><i style="width:${Math.round(100 * s / max)}%"></i></span><small class="tnum">⭐ ${s} / ${max}</small></button>`).join('')}</div>
+      ${max ? `<span class="gbar"><i style="width:${Math.round(100 * s / max)}%"></i></span><small class="tnum">⭐ ${s} / ${max}</small>` : `<small>${esc(fmtMin((p.days || {})[store.dayKey()] || 0))}</small>`}</button>`).join('')}</div>
     <details class="journey"${today ? '' : ' open'}>
       <summary><h2>המסלול שלי בתיפוף</h2></summary>
       <p class="small muted">לחצו על שיעור שכבר עברתם (✓) כדי לתרגל אותו שוב, מתי שרוצים.</p>
@@ -233,6 +236,7 @@ export function home() {
   $('#fills').onclick = async () => { await audio.init(); fillsMenu(p, home); };
   if ($('#feet')) $('#feet').onclick = async () => { await audio.init(); feetMenu(p, home); };
   $('#recorder').onclick = async () => { await audio.init(); recorderMenu(p, home); };
+  $('#free').onclick = async () => { await audio.init(); freePractice(p, home); };
   $('#parents').onclick = () => parentGate();
   if ($('#openOk')) $('#openOk').onclick = () => { p.settings.openInfo = true; store.save(); $('#openInfo').hidden = true; };
   $('#homeUpd').onclick = async () => { const v = await newerVersion(); if (v) showUpdateBar(v); else toast(location.protocol === 'file:' ? 'בקובץ מהמחשב אין בדיקת עדכונים' : 'זו הגרסה העדכנית ✓'); };

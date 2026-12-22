@@ -1,0 +1,15 @@
+// Free practice helpers with no browser dependency (tested in node).
+export const BPM_MIN = 40, BPM_MAX = 200;
+export const TIMER_OPTS = [0, 2, 5, 10, 15]; // minutes; 0 = no limit
+export const clampBpm = b => Math.max(BPM_MIN, Math.min(BPM_MAX, Math.round(b)));
+// a stroke counts as "on the beat" this close to a click (seconds); the metronome is the only reference
+export const ON_BEAT = 0.045;
+// Tap tempo: the median gap of the last few taps, ignoring a pause longer than 2 s.
+export function tapTempo(times) {
+  const gaps = [];
+  for (let i = times.length - 1; i > 0 && gaps.length < 5; i--) { const g = times[i] - times[i - 1]; if (g > 2) break; gaps.push(g); }
+  if (gaps.length < 2) return null;
+  gaps.sort((a, b) => a - b);
+  return clampBpm(60 / gaps[gaps.length >> 1]);
+}
+export function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }

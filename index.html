@@ -343,6 +343,20 @@ body.lefty .ntn .stk.R{fill:#A9C0FF} body.lefty .ntn .stk.L{fill:#FFB08A}
 body.lefty .ntn .nt.on .stk.R{fill:var(--left)} body.lefty .ntn .nt.on .stk.L{fill:var(--right)}
 .ntn .nt.on .cnt{fill:#FFC433}
 .ntoggle{font:600 13px var(--f-display);color:#fff;background:rgba(255,255,255,.14);border-radius:999px;padding:4px 10px;min-height:30px}
+/* free practice */
+.g-free{background:linear-gradient(135deg,#0E8FA8,#3B6CF6)}
+.stagecard.fp{align-items:center;gap:12px;padding:20px}
+.fpclock{font:700 44px var(--f-display);letter-spacing:1px}
+.fpdrum{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#FF9A5C,#FF7324 60%,#C4520F);display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 0 #8A3A0A}
+.fpdrum span{font:700 44px var(--f-display);line-height:1}.fpdrum small{opacity:.9}
+.fpdrum.hit{animation:fphit .16s ease-out}
+@keyframes fphit{40%{transform:scale(1.1);filter:brightness(1.25)}}
+.fpbeats{display:flex;gap:12px}.fpbeats i{width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.2);transition:background .05s}
+.fpbeats i:first-child{width:22px;height:22px}.fpbeats i.on{background:#FFC433}
+#onbeat.ok{color:#3BE39C}
+.fpbpm b{font:700 40px var(--f-display)}.fpbpm .btn{font-size:28px;min-width:64px}
+#slider{width:100%}
+.fptimer{gap:8px}.fptimer .btn{min-height:42px;padding:8px 12px;font-size:16px}
 /* test copy: a corner tag so it is never mistaken for the kids' Ritmo */
 .testbadge{position:fixed;top:max(6px,env(safe-area-inset-top,0px));left:6px;z-index:50;background:#FFB65C;color:#4A2500;font:600 12px/1 var(--f-display);padding:5px 9px;border-radius:999px;box-shadow:0 2px 0 rgba(0,0,0,.12);pointer-events:none;opacity:.92}
 </style>
