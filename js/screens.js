@@ -15,6 +15,7 @@ import { FEET, FOOT_BY_ID, footState, feetMenu, feetStars, FOOT_GAME } from './f
 import { LEVELS, LEVEL_BY_ID, levelState, recorderMenu, recorderStars } from './recorder.js';
 import { APP_VERSION, newerVersion, showUpdateBar } from './version.js';
 import { freePractice } from './practice.js';
+import { weeklySummary, weekStart } from './summary.js';
 
 const fmtMin = sec => `היום: ${Math.floor(sec / 60)} דק׳ נגינה`;
 const AVATARS = ['🦊', '🐯', '🐼', '🦁', '🐸', '🐙', '🦖', '🐧'];
@@ -263,9 +264,9 @@ function parentGate() {
     if (first) {
       if (pw.length < 4) return msg('הסיסמה צריכה לפחות 4 תווים.');
       if (pw !== $('#pw2').value) return msg('הסיסמאות לא זהות.');
-      await store.setParentPass(pw); toast('הסיסמה נשמרה'); return parents('overview');
+      await store.setParentPass(pw); toast('הסיסמה נשמרה'); return parents('week');
     }
-    if (await store.checkParentPass(pw)) parents('overview'); else { msg('סיסמה שגויה, נסו שוב.'); $('#pw').value = ''; $('#pw').focus(); }
+    if (await store.checkParentPass(pw)) parents('week'); else { msg('סיסמה שגויה, נסו שוב.'); $('#pw').value = ''; $('#pw').focus(); }
   };
   $('#ok').onclick = go; $$('.field').forEach(f => f.onkeydown = e => { if (e.key === 'Enter') go(); });
   $('#back').onclick = home;
@@ -288,12 +289,12 @@ function parents(tab, id = viewId) {
   render(`
     <div class="row"><button class="iconbtn" id="back" aria-label="חזרה">→</button><h2 class="grow">אזור הורים · ${esc(p.name)}</h2></div>
     ${kids.length > 1 ? `<div class="ptabs" aria-label="מתופפים">${kids.map(k => `<button class="${k.id === p.id ? 'on' : ''}" data-kid="${k.id}" aria-pressed="${k.id === p.id}">${k.avatar} ${esc(k.name)}</button>`).join('')}</div>` : ''}
-    <div class="ptabs" role="tablist">${[['overview', 'סקירה'], ['skills', 'מיומנויות'], ['history', 'היסטוריה'], ['settings', 'הגדרות'], ['about', 'איך זה עובד']].map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-tab="${k}" role="tab" aria-selected="${k === tab}">${t}</button>`).join('')}</div>
+    <div class="ptabs" role="tablist">${[['week', 'השבוע'], ['overview', 'סקירה'], ['skills', 'מיומנויות'], ['history', 'היסטוריה'], ['settings', 'הגדרות'], ['about', 'איך זה עובד']].map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-tab="${k}" role="tab" aria-selected="${k === tab}">${t}</button>`).join('')}</div>
     <div id="pbody" class="col"></div>`);
   $('#back').onclick = () => { viewId = null; route(); };
-  $$('[data-kid]').forEach(b => b.onclick = () => parents(tab, b.dataset.kid));
+  $$('.ptabs [data-kid]').forEach(b => b.onclick = () => parents(tab, b.dataset.kid));
   $$('[data-tab]').forEach(b => b.onclick = () => parents(b.dataset.tab));
-  ({ overview, skills, history, settings, about }[tab])(p, $('#pbody'));
+  ({ week, overview, skills, history, settings, about }[tab])(p, $('#pbody'));
 }
 
 function familyHTML(cur) {
@@ -303,6 +304,44 @@ function familyHTML(cur) {
     ${kids.map(k => { const last = k.rounds.slice(-20), avg = last.length ? Math.round(last.reduce((a, r) => a + r.score, 0) / last.length) : '—', ls = k.sessions[k.sessions.length - 1];
       return `<tr data-kid="${k.id}" style="cursor:pointer${k.id === cur.id ? ';font-weight:700' : ''}"><td>${k.avatar} ${esc(k.name)}</td><td>${esc(BELTS[store.beltIndex(k)].name)}</td><td>${store.allDone(k) ? 'סיים' : esc(store.currentSkill(k).title)}</td><td class="tnum">${Math.round(week.reduce((a, d) => a + (k.days[d] || 0), 0) / 60)}</td><td class="tnum">${store.streakAlive(k)}</td><td class="tnum">${avg}</td><td>${ls ? new Date(ls.ts).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }) : '—'}</td></tr>`; }).join('')}
     </tbody></table></div>`;
+}
+
+// ---------- weekly summary ----------
+let weekOff = 0;
+const GROUP_HE = { coach: '🥁 אימון המאמן', beats: '🎸 מקצבי רוק', limbs: '🦶 יד ורגל', fills: '🥁 פילים', feet: '👟 רגליים', recorder: '🎵 חלילית' };
+const shortDate = d => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+const mins = sec => Math.round(sec / 60);
+function week(p, el) {
+  const start = weekStart(new Date(), weekOff), w = weeklySummary(p, start);
+  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+  const goal = p.settings.sessionMin, mx = Math.max(goal, ...w.days.map(d => mins(d.sec)), 1);
+  const todayKey = store.dayKey();
+  const kids = store.all();
+  const mist = w.topMistake && (WEAK_TXT[w.topMistake.key] || w.topMistake.key);
+  el.innerHTML = `
+    <div class="row wknav"><button class="btn" id="wkPrev" aria-label="שבוע קודם">→</button>
+      <b class="grow center">${weekOff === 0 ? 'השבוע' : weekOff === -1 ? 'שבוע שעבר' : 'שבוע'} · ${shortDate(start)}–${shortDate(end)}</b>
+      <button class="btn" id="wkNext" aria-label="שבוע הבא" ${weekOff >= 0 ? 'disabled' : ''}>←</button></div>
+    <div class="kpis">
+      <div class="kpi"><span>זמן נגינה</span><b>${mins(w.totalSec)} דק׳</b><span>${w.activeDays} מתוך 7 ימים · היעד הושג ב-${w.goalDays}</span></div>
+      <div class="kpi"><span>שלבים שעברו</span><b>${w.passed.length}</b><span>${w.failedTests ? `${w.failedTests} מבחנים עוד לא עברו` : w.passed.length ? '' : 'אין מבחן שעבר השבוע'}</span></div>
+      <div class="kpi"><span>ציון ממוצע</span><b>${w.avg ?? '—'}</b><span>${w.rounds} סיבובים</span></div>
+      <div class="kpi"><span>הטעות הנפוצה</span><b style="font-size:18px">${mist ? esc(mist) : '—'}</b><span>${w.topMistake ? `ב-${w.topMistake.rounds} מתוך ${w.rounds} סיבובים` : 'אין מספיק סיבובים'}</span></div>
+    </div>
+    <div class="card col"><h3>דקות בכל יום</h3>
+      <div class="wkbars" aria-label="דקות נגינה בכל יום">${w.days.map(d => `<div class="wkday${d.key === todayKey ? ' td' : ''}"><span class="tnum">${mins(d.sec) || ''}</span><i style="height:${Math.round(100 * mins(d.sec) / mx)}%" class="${mins(d.sec) >= goal ? 'goal' : ''}"></i><b>${d.name}</b></div>`).join('')}</div>
+      <p class="muted small">ירוק: הגיע ליעד היומי (${goal} דק׳). כל משחק נספר, כולל תרגול חופשי.</p></div>
+    <div class="card col"><h3>שלבים שעברו השבוע</h3>
+      ${w.passed.length ? w.passed.map(s => `<p>🏅 <b>${esc(s.title)}</b> <span class="muted small">${shortDate(new Date(s.ts))}</span></p>`).join('') : '<p class="muted">לא עבר מבחן השבוע.</p>'}</div>
+    ${w.topMistake && TIPS[w.topMistake.key] ? `<div class="card col"><h3>על מה לעבוד</h3><p><b>${esc(mist)}</b></p><p class="muted small">מה המאמן אומר לילד: ${esc(TIPS[w.topMistake.key].say)}</p></div>` : ''}
+    <div class="card col"><h3>מה ניגן</h3>
+      ${Object.keys(w.played).length || w.freeSessions ? `${Object.entries(w.played).filter(([g]) => GROUP_HE[g]).map(([g, n]) => `<p>${GROUP_HE[g]}: <b class="tnum">${n}</b> סיבובים</p>`).join('')}${w.freeSessions ? `<p>⏱️ תרגול חופשי: <b class="tnum">${w.freeSessions}</b> פעמים, ${mins(w.freeSec)} דק׳</p>` : ''}` : '<p class="muted">לא נוגן השבוע.</p>'}</div>
+    ${kids.length > 1 ? `<div class="card scroll"><h3 style="margin-bottom:8px">כל המתופפים בשבוע הזה</h3><table class="tbl"><thead><tr><th>מתופף</th><th>דקות</th><th>ימים</th><th>שלבים שעברו</th><th>הטעות הנפוצה</th></tr></thead><tbody>
+      ${kids.map(k => { const s = weeklySummary(k, start); return `<tr data-wkid="${k.id}" style="cursor:pointer${k.id === p.id ? ';font-weight:700' : ''}"><td>${k.avatar} ${esc(k.name)}</td><td class="tnum">${mins(s.totalSec)}</td><td class="tnum">${s.activeDays}</td><td class="tnum">${s.passed.length}</td><td class="small">${s.topMistake ? esc(WEAK_TXT[s.topMistake.key] || s.topMistake.key) : '—'}</td></tr>`; }).join('')}
+      </tbody></table></div>` : ''}`;
+  $('#wkPrev').onclick = () => { weekOff--; parents('week'); };
+  $('#wkNext').onclick = () => { if (weekOff < 0) { weekOff++; parents('week'); } };
+  el.querySelectorAll('[data-wkid]').forEach(r => r.onclick = () => parents('week', r.dataset.wkid));
 }
 
 function overview(p, el) {
