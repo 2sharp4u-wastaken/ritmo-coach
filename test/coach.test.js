@@ -48,3 +48,19 @@ test('a pillow lowers the target tempo', () => {
   const p = fresh(); p.settings.surface = 'pillow';
   assert.equal(targetOf(p, SKILL_BY_ID.r4), 72);
 });
+
+test('any graded round keeps the streak: yesterday plus a game round today', () => {
+  const p = fresh();
+  p.lastSessionDay = store.yesterdayKey(); p.streak = 3;
+  store.addRound(p, { ts: Date.now(), skill: 'rock1', score: 70, weak: [], kind: 'beat' });
+  assert.equal(p.streak, 4);
+  assert.equal(p.lastSessionDay, store.dayKey());
+  store.addRound(p, { ts: Date.now(), skill: 'rock1', score: 70, weak: [], kind: 'beat' });
+  assert.equal(p.streak, 4); // once per day
+});
+
+test('a gap of a day restarts the streak at 1', () => {
+  const p = fresh(); p.lastSessionDay = '2020-01-01'; p.streak = 9;
+  store.addRound(p, { ts: Date.now(), skill: 'r4', score: 50, weak: [], kind: 'lesson' });
+  assert.equal(p.streak, 1);
+});

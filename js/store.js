@@ -84,17 +84,21 @@ export function calib(p) {
   if (p.settings.surface === 'kit') return { threshold: 0.02, noise: 0, hitLevel: 0.5, latency: audio.kitLatency(), bleed: 0, method: 'midi', ts: 0 };
   return p.calib[p.settings.surface] || null;
 }
-export function addRound(p, r) { p.rounds.push(r); if (p.rounds.length > 400) p.rounds.splice(0, p.rounds.length - 400); }
-export function tallyWeak(p, list) {
-  Object.keys(p.weakTally).forEach(k => p.weakTally[k] *= 0.85);
-  list.forEach(k => p.weakTally[k] = (p.weakTally[k] || 0) + 1);
-}
-export function finishSession(p, s) {
+// Every graded round, in any game, keeps the day streak going (not only a finished coach session).
+export function addRound(p, r) { p.rounds.push(r); if (p.rounds.length > 400) p.rounds.splice(0, p.rounds.length - 400); markDay(p); }
+export function markDay(p) {
   const today = dayKey();
   if (p.lastSessionDay !== today) {
     p.streak = p.lastSessionDay === yesterdayKey() ? p.streak + 1 : 1;
     p.lastSessionDay = today;
   }
+}
+export function tallyWeak(p, list) {
+  Object.keys(p.weakTally).forEach(k => p.weakTally[k] *= 0.85);
+  list.forEach(k => p.weakTally[k] = (p.weakTally[k] || 0) + 1);
+}
+export function finishSession(p, s) {
+  markDay(p);
   p.sessions.push(s); if (p.sessions.length > 200) p.sessions.shift();
   save();
 }
