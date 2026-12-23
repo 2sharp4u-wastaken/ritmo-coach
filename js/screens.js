@@ -7,6 +7,7 @@ import { TIPS } from './grader.js';
 import * as store from './store.js';
 import { render, coachHTML, say, mood, $, $$, esc, toast, setMirror, confirmBox, setVoice, hasHebrewVoice, hebrewVoices, voiceChoiceName, chooseVoice, voiceTest, stickHTML } from './ui.js';
 import { calibrationFlow, ensureMic, micErrorHTML, guidedCheck } from './calib.js';
+import { device } from './device.js';
 import { runSession, STEP_ICON, STEP_NAME } from './session.js';
 import { BEATS, BEAT_BY_ID, beatState, beatsMenu, ROCK, openItem } from './beats.js';
 import { LIMBS, LIMB_BY_ID, limbState, limbsMenu, limbStars, LIMB_GAME } from './limbs.js';
@@ -30,6 +31,13 @@ const MUSIC_OPTS = [
   ['rock', '🤘', 'רוק', ''], ['pop', '🎤', 'פופ', ''], ['israeli', '🇮🇱', 'מוזיקה ישראלית', ''],
   ['hiphop', '🎧', 'היפ הופ', ''], ['any', '🎶', 'הכל', ''],
 ];
+// Where the feedback button sends mail. Empty hides the button.
+const FEEDBACK_TO = '';
+const DEVICE_HE = { ios: 'iPhone / iPad', android: 'Android', desktop: 'מחשב' };
+function feedbackLink() {
+  const body = `\n\n---\nגרסה ${APP_VERSION} · ${DEVICE_HE[device()]} · ${navigator.userAgent}`;
+  return `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent('משוב על ריתמו')}&body=${encodeURIComponent(body)}`;
+}
 const AVATARS = ['🦊', '🐯', '🐼', '🦁', '🐸', '🐙', '🦖', '🐧'];
 
 export function route() {
@@ -132,7 +140,7 @@ async function onboarding(existing, backTo = null) {
     <p class="muted small">עובד ב-Chrome או Edge במחשב (Mac או Windows). הדפדפן יבקש אישור ל"מכשירי MIDI".</p>
     <div id="micErr"></div><div class="row"><button class="btn primary" id="mic">חיבור לתופים</button><button class="btn quiet" id="toMic" hidden>מיקרופון במקום</button></div></div>` : `<div class="card col"><h3>להורים: גישה למיקרופון</h3>
     <p>ריתמו מקשיב למכות דרך המיקרופון כדי לבדוק דיוק, יציבות ועוצמה. הצליל מעובד רק במכשיר הזה ולא נשמר או נשלח לשום מקום.</p>
-    <p class="muted small">הדפדפן יבקש אישור. אחר כך נעשה כיול קצר של דקה.</p>
+    <p class="muted small">הדפדפן יבקש אישור. אחר כך נעשה כיול קצר של דקה. <a href="privacy.html" target="_blank" rel="noopener">מה ריתמו שומר</a></p>
     <div id="micErr"></div><div><button class="btn primary" id="mic">אפשר מיקרופון</button></div></div>`}`);
   say('עכשיו צריך עזרה קטנה מאבא או אמא, כדי שאוכל לשמוע אותך.');
   for (;;) {
@@ -245,7 +253,7 @@ export function home() {
       }).join('')}
     </details>
     <div class="row" style="justify-content:center"><button class="btn quiet" id="parents">👪 אזור הורים</button></div>
-    <p class="center muted small tnum">גרסה ${APP_VERSION} · <button class="btn quiet" id="homeUpd" style="min-height:0;padding:0;font-size:inherit">בדיקת עדכון</button></p>`);
+    <p class="center muted small tnum">גרסה ${APP_VERSION} · <a href="privacy.html" class="muted">פרטיות</a> · <button class="btn quiet" id="homeUpd" style="min-height:0;padding:0;font-size:inherit">בדיקת עדכון</button></p>`);
   say(line);
   $('#start').onclick = async () => { await audio.init(); runSession(p, home); };
   $('#beats').onclick = async () => { await audio.init(); beatsMenu(p, home); };
@@ -513,7 +521,10 @@ function about(p, el) {
     <p>המיקרופון שומע מתי ובאיזו עוצמה הייתה מכה, אבל לא <b>באיזו יד</b>. הבדיקה מניחה שהילד מנגן את התבנית שעל המסך. מדי פעם המאמן מבקש מהילד להסתכל על הידיים, ושווה להציץ ולוודא את הסדר ימין-שמאל, במיוחד בפרדידל.</p>
     <h3>טיפים לבדיקה מדויקת</h3>
     <p>מקום שקט, המכשיר על השולחן במרחק של כמטר, ואם אפשר אוזניות חוטיות. אחרי החלפת מכשיר או אוזניות כדאי לכייל מחדש.</p>
-    <p class="muted small">הצליל מעובד במכשיר בלבד ולא נשמר. ההתקדמות נשמרת בדפדפן הזה.</p></div>`;
+    <p class="muted small">הצליל מעובד במכשיר בלבד ולא נשמר. ההתקדמות נשמרת בדפדפן הזה.</p></div>
+    <div class="card col"><h3>פרטיות ומשוב</h3>
+      <p>כל הנתונים נשארים במכשיר. <a href="privacy.html">דף הפרטיות המלא</a></p>
+      ${FEEDBACK_TO ? `<div><a class="btn" id="feedback" href="${feedbackLink()}">📨 שליחת משוב</a></div><p class="muted small">נפתח מייל עם מספר הגרסה וסוג המכשיר. אפשר להוסיף צילום מסך.</p>` : ''}</div>`;
 }
 
 // ---------- charts ----------
