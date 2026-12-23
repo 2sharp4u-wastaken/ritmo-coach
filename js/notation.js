@@ -9,7 +9,7 @@ const Y = { hat: TOP - GAP / 2, snare: TOP + GAP * 1.5, tom: TOP + GAP / 2, kick
 const BEAT = 80, LEFT = 58, RIGHT = 16, STEM = 26;
 
 // what is said on each note of a beat, by notes per beat
-export const COUNT_WORDS = { 1: [''], 2: ['', '+'], 3: ['', 'ו', 'ה'], 4: ['', 'e', '+', 'a'] };
+export const COUNT_WORDS = { 1: [''], 2: ['', '+'], 3: ['', 'ו', 'ה'], 4: ['', 'e', '+', 'a'], 6: ['', 'e', '+', 'ו', 'e', 'ה'] };
 export function countOf(k, sub) { const w = (COUNT_WORDS[sub] || COUNT_WORDS[4])[k % sub]; return w === '' ? String(Math.floor(k / sub) + 1) : w; }
 
 // a hand skill's bar: every slot is one snare stroke with its hand and accent
@@ -54,9 +54,11 @@ export function notationSVG(bar, { showCount = true, showSticking = true } = {})
       const sx = r1(x + 4.6);
       g.push(`<line class="stem" x1="${sx}" x2="${sx}" y1="${Math.max(...ys) - 1}" y2="${top}"/>`);
       if (s.acc) g.push(`<path class="accm" d="M${x - 5} ${top - 11} L${x + 5} ${top - 8} L${x - 5} ${top - 5}"/>`);
+      if (s.graceN) g.push(graceSVG(x, s.graceN));
       stems.push({ x: sx, top });
     }
     if (showSticking && s && s.hand) g.push(`<text class="stk ${s.hand}" x="${x}" y="${TOP + GAP * 4 + 20}">${s.hand}</text>`);
+    if (showSticking && s && s.graceN) g.push(`<text class="gstk ${s.grace}" x="${r1(x - 9)}" y="${TOP + GAP * 4 + 15}">${s.grace.repeat(s.graceN)}</text>`);
     if (showCount) g.push(`<text class="cnt${k % sub === 0 ? ' beat' : ''}" x="${x}" y="${TOP + GAP * 4 + (showSticking ? 37 : 20)}">${countOf(k, sub)}</text>`);
     parts.push(`<g class="nt ${s && s.hand ? s.hand : ''}${s && s.acc ? ' acc' : ''}" data-k="${k}">${g.join('')}</g>`);
   });
@@ -69,8 +71,25 @@ export function notationSVG(bar, { showCount = true, showSticking = true } = {})
     parts.push(`<rect class="ink" x="${a - 0.6}" y="${top}" width="${r1(z - a + 1.2)}" height="3.6"/>`);
     if (sub >= 4) parts.push(`<rect class="ink" x="${a - 0.6}" y="${top + 6}" width="${r1(z - a + 1.2)}" height="3.6"/>`);
   }
+  // triplets and sextuplets: a small 3 or 6 over each beat
+  if (sub === 3 || sub === 6) for (let b = 0; b < 4; b++) {
+    const grp = stems.slice(b * sub, b * sub + sub).filter(Boolean); if (!grp.length) continue;
+    const top = Math.min(...grp.map(st => st.top)), mid = r1((grp[0].x + grp[grp.length - 1].x) / 2);
+    parts.push(`<text class="tup" x="${mid}" y="${top - 5}">${sub}</text>`);
+  }
   const h0 = -20, h1 = TOP + GAP * 4 + (showSticking && showCount ? 44 : 28);
   return `<svg class="ntn" dir="ltr" viewBox="0 ${h0} ${W} ${h1 - h0}" role="img" aria-label="תווים של תיבה אחת">${parts.join('')}</svg>`;
+}
+// grace notes (a flam has one, a drag two): small notes just before the main one, a slash through a single one
+function graceSVG(x, n) {
+  const y = Y.snare, xs = n === 1 ? [x - 10] : [x - 15, x - 9], top = y - 17, out = [];
+  xs.forEach(gx => {
+    out.push(`<ellipse class="hd gr" cx="${r1(gx)}" cy="${y}" rx="3.2" ry="2.4" transform="rotate(-20 ${r1(gx)} ${y})"/>`);
+    out.push(`<line class="stem gr" x1="${r1(gx + 2.8)}" x2="${r1(gx + 2.8)}" y1="${y - 1}" y2="${top}"/>`);
+  });
+  if (n === 1) out.push(`<line class="stem gr" x1="${r1(x - 13)}" x2="${r1(x - 3)}" y1="${y - 6}" y2="${top + 2}"/>`, `<path class="ink" d="M${r1(xs[0] + 2.8)} ${top} q5 3 3 9" stroke-width="1.2" fill="none"/>`);
+  else out.push(`<rect class="ink" x="${r1(xs[0] + 2.4)}" y="${top}" width="${r1(xs[1] - xs[0] + 0.8)}" height="2"/>`, `<rect class="ink" x="${r1(xs[0] + 2.4)}" y="${top + 4}" width="${r1(xs[1] - xs[0] + 0.8)}" height="2"/>`);
+  return out.join('');
 }
 function flag(st, sub) {
   const f = (dy) => `<path class="ink" d="M${st.x} ${st.top + dy} q7 5 5 14" stroke-width="2" fill="none"/>`;

@@ -41,7 +41,7 @@ export function weeklySummary(p, start = weekStart()) {
 
   // what was played: coach rounds versus each game, free practice by its own log
   const KIND_GROUP = { lesson: 'coach', test: 'coach', review: 'coach', warmup: 'coach', remedial: 'coach', challenge: 'coach', practice: 'coach',
-    beat: 'beats', limb: 'limbs', fill: 'fills', foot: 'feet', recorder: 'recorder' };
+    beat: 'beats', limb: 'limbs', fill: 'fills', foot: 'feet', recorder: 'recorder', rud: 'rudiments' };
   const played = {};
   rounds.forEach(r => { const g = KIND_GROUP[r.kind] || 'other'; played[g] = (played[g] || 0) + 1; });
   const free = (p.free || []).filter(f => inWeek(f.ts));
