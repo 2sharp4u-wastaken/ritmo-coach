@@ -38,6 +38,8 @@ function feedbackLink() {
   const body = `\n\n---\nגרסה ${APP_VERSION} · ${DEVICE_HE[device()]} · ${navigator.userAgent}`;
   return `mailto:${FEEDBACK_TO}?subject=${encodeURIComponent('משוב על ריתמו')}&body=${encodeURIComponent(body)}`;
 }
+// one color per unit of the path (topic bars)
+const UNIT_COLORS = ['#FF8A2A', '#FFC433', '#2DBE7E', '#3B8BF6', '#B266F0'];
 const AVATARS = ['🦊', '🐯', '🐼', '🦁', '🐸', '🐙', '🦖', '🐧'];
 
 export function route() {
@@ -236,16 +238,16 @@ export function home() {
       <div class="plan">${items.map((s, k) => `${k ? '<span class="dash"></span>' : ''}<div class="st"><span class="ic">${STEP_ICON[s.type]}</span>${STEP_NAME[s.type]}</div>`).join('')}</div>
       <div class="row" style="justify-content:center"><button class="btn primary huge" id="start">${today ? 'עוד אימון' : 'התחל אימון'} ▶</button></div>
     </div>
-    <h2>משחקים</h2>
+    <h2 id="gamesSec">משחקים</h2>
     <div class="games">${games.map(([id, em, t, sub, s, max, cls]) => `<button class="gcard ${cls}" id="${id}">
       <span class="gem">${em}</span><b>${t}</b><small>${sub}</small>
       ${max ? `<span class="gbar"><i style="width:${Math.round(100 * s / max)}%"></i></span><small class="tnum">⭐ ${s} / ${max}</small>` : `<small>${esc(fmtMin((p.days || {})[store.dayKey()] || 0))}</small>`}</button>`).join('')}</div>
-    <details class="journey"${today ? '' : ' open'}>
+    <details class="journey" id="journeySec"${today ? '' : ' open'}>
       <summary><h2>המסלול שלי בתיפוף</h2></summary>
       <p class="small muted">לחצו על שיעור שכבר עברתם (✓) כדי לתרגל אותו שוב, מתי שרוצים.</p>
-      ${UNITS.map(u => {
+      ${UNITS.map((u, ui) => {
         const list = SKILLS.filter(s => s.unit === u.id), b = BELTS[u.belt];
-        return `<div class="unit"><h3><span class="belt" style="background:${b.color};color:${b.ink};padding:2px 10px"><i style="background:${b.color};width:18px;height:8px"></i></span>${esc(u.title)}</h3>
+        return `<div class="unit" style="--u:${UNIT_COLORS[ui % UNIT_COLORS.length]}"><h3><span class="unum">${ui + 1}</span><span class="grow">${esc(u.title)}</span><span class="belt" style="background:${b.color};color:${b.ink};padding:2px 10px"><i style="background:${b.color};width:18px;height:8px"></i></span></h3>
           <div class="nodes">${list.map(s => {
             const ss = store.skillState(p, s.id), i = SKILLS.indexOf(s), state = ss.mastered ? 'done' : i === p.skillIdx ? 'now' : 'locked';
             return `<button class="node ${state}" data-sk="${s.id}"><span class="dot">${ss.mastered ? '✓' : state === 'now' ? '▶' : '🔒'}</span><div class="grow"><div class="t">${esc(s.title)}</div><div class="s">${stickHTML(s.pattern)}</div></div>${ss.mastered ? '<span class="replay">🔁 לתרגל</span>' : ''}</button>`;
@@ -253,7 +255,26 @@ export function home() {
       }).join('')}
     </details>
     <div class="row" style="justify-content:center"><button class="btn quiet" id="parents">👪 אזור הורים</button></div>
-    <p class="center muted small tnum">גרסה ${APP_VERSION} · <a href="privacy.html" class="muted">פרטיות</a> · <button class="btn quiet" id="homeUpd" style="min-height:0;padding:0;font-size:inherit">בדיקת עדכון</button></p>`);
+    <p class="center muted small tnum">גרסה ${APP_VERSION} · <a href="privacy.html" class="muted">פרטיות</a> · <button class="btn quiet" id="homeUpd" style="min-height:0;padding:0;font-size:inherit">בדיקת עדכון</button></p>
+    <button class="fab" id="fab" aria-label="תרגול חופשי עם טיימר">⏱️</button>
+    <nav class="bnav" aria-label="ניווט"><div class="in">
+      <button class="on" data-nav="top"><span class="ic">🏠</span>בית</button>
+      <button data-nav="games"><span class="ic">🎮</span>משחקים</button>
+      <button class="mid" data-nav="start"><span class="ic">🥁</span>אימון</button>
+      <button data-nav="path"><span class="ic">🗺️</span>המסלול</button>
+      <button data-nav="parents"><span class="ic">👪</span>הורים</button>
+    </div></nav>`);
+  document.body.classList.add('hasnav');
+  $('#fab').onclick = async () => { await audio.init(); freePractice(p, home); };
+  $$('.bnav [data-nav]').forEach(b => b.onclick = () => {
+    const to = b.dataset.nav;
+    if (to === 'start') return $('#start').click();
+    if (to === 'parents') return parentGate();
+    $$('.bnav [data-nav]').forEach(x => x.classList.toggle('on', x === b));
+    if (to === 'top') return window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (to === 'path') $('#journeySec').open = true;
+    (to === 'games' ? $('#gamesSec') : $('#journeySec')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   say(line);
   $('#start').onclick = async () => { await audio.init(); runSession(p, home); };
   $('#beats').onclick = async () => { await audio.init(); beatsMenu(p, home); };
@@ -532,7 +553,7 @@ function setupCanvas(cv) { const w = cv.clientWidth, h = cv.clientHeight; cv.wid
 function scoreChart(cv, rounds) {
   const { g, w, h } = setupCanvas(cv), padL = 30, padB = 18, padT = 8;
   const y = v => padT + (1 - v / 100) * (h - padT - padB);
-  g.font = '12px "Varela Round", sans-serif'; g.fillStyle = '#5C6A8A'; g.strokeStyle = '#C8D7EF'; g.lineWidth = 1;
+  g.font = '12px "Varela Round", sans-serif'; g.fillStyle = '#93A0BD'; g.strokeStyle = '#2A3A5C'; g.lineWidth = 1;
   [0, 50, 100].forEach(v => { g.beginPath(); g.moveTo(padL, y(v)); g.lineTo(w - 6, y(v)); g.stroke(); g.textAlign = 'right'; g.fillText(v, padL - 6, y(v) + 4); });
   g.setLineDash([5, 4]); g.strokeStyle = '#1FB57A'; g.beginPath(); g.moveTo(padL, y(80)); g.lineTo(w - 6, y(80)); g.stroke(); g.setLineDash([]);
   if (rounds.length < 2) { g.textAlign = 'center'; g.fillText('אחרי כמה סיבובים יופיע כאן גרף', w / 2, h / 2); return; }
@@ -547,9 +568,9 @@ function daysChart(cv, p) {
   g.font = '11px "Varela Round", sans-serif'; g.textAlign = 'center';
   days.forEach((d, i) => {
     const bh = (d.v / mx) * (h - padT - padB), xx = i * bw + bw * 0.18;
-    g.fillStyle = d.v >= p.settings.sessionMin * 0.6 ? '#1FB57A' : d.v > 0 ? '#9FD9BF' : '#E1EAF7';
+    g.fillStyle = d.v >= p.settings.sessionMin * 0.6 ? '#1FB57A' : d.v > 0 ? '#4F8F75' : '#24324F';
     g.fillRect(xx, h - padB - Math.max(2, bh), bw * 0.64, Math.max(2, bh));
-    g.fillStyle = '#5C6A8A'; g.fillText(d.d.getDate(), xx + bw * 0.32, h - 5);
+    g.fillStyle = '#93A0BD'; g.fillText(d.d.getDate(), xx + bw * 0.32, h - 5);
     if (d.v >= 1) g.fillText(Math.round(d.v), xx + bw * 0.32, h - padB - bh - 3);
   });
 }

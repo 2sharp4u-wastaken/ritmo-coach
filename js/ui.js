@@ -4,7 +4,7 @@ export const app = document.getElementById('app');
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export function render(html) { stopSpeaking(); app.innerHTML = html; window.scrollTo(0, 0); }
+export function render(html) { stopSpeaking(); document.body.classList.remove('hasnav'); app.innerHTML = html; window.scrollTo(0, 0); }
 
 // ---------- left-handed drummers ----------
 // Inside the app 'R' always means the lead hand and 'L' the other one, and the texts are written for a right-handed
