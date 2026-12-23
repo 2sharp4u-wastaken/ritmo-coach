@@ -450,6 +450,30 @@ body.hasnav #app{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 .fpbeats i[data-mute]{cursor:pointer;width:30px;height:30px}.fpbeats i[data-mute]:first-child{width:34px;height:34px}
 .fpbeats i.muted{opacity:.35;background-image:linear-gradient(45deg,transparent 45%,#fff 45%,#fff 55%,transparent 55%)}
 .gapsil{color:var(--sun);font-weight:600}
+/* v42 reading course: a long score that scrolls under a playhead, notes colored as they are judged */
+.g-read{background:linear-gradient(135deg,#1FB57A,#0E8FA8)}
+.score{overflow-x:auto;overflow-y:hidden;background:#FBFCFF;border-radius:14px;padding:4px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.score::-webkit-scrollbar{display:none}
+.scr{display:block}
+.scr .sl{stroke:#A4AFC6;stroke-width:1}
+.scr .ink,.scr .hd{fill:#15203D} .scr .ink{stroke:#15203D} .scr rect.ink,.scr circle.ink{stroke:none}
+.scr .hd.open{fill:#FBFCFF;stroke:#15203D;stroke-width:1.8}
+.scr .stem{stroke:#15203D;stroke-width:1.4}
+.scr .rq{fill:none;stroke:#15203D;stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.scr .ts{fill:#15203D;font:700 15px var(--f-display);text-anchor:middle}
+.scr .bnum{fill:#A4AFC6;font:600 10px var(--f-display)}
+.scr .tup{fill:#15203D;font:italic 600 11px var(--f-display);text-anchor:middle}
+.scr .stk{font:700 14px var(--f-display);text-anchor:middle} .scr .stk.R{fill:#E2560B} .scr .stk.L{fill:#2350D8}
+body.lefty .scr .stk.R{fill:#2350D8} body.lefty .scr .stk.L{fill:#E2560B}
+.scr .cnt{fill:#7B87A3;font:600 13px var(--f-display);text-anchor:middle} .scr .cnt.beat{fill:#15203D} .scr .cnt.rest{opacity:.5}
+.scr .phead{fill:var(--cta);opacity:.85}
+.scr .sn.on .hd{fill:var(--cta)} .scr .sn.on .hd.open{fill:#FBFCFF;stroke:var(--cta)} .scr .sn.on .cnt{fill:var(--cta);font-size:16px}
+.scr .sn.perfect .hd,.scr .sn.good .hd{fill:#1FB57A} .scr .sn.perfect .hd.open,.scr .sn.good .hd.open{fill:#FBFCFF;stroke:#1FB57A}
+.scr .sn.early .hd,.scr .sn.late .hd{fill:#E0A100} .scr .sn.miss .hd{fill:#E5466B} .scr .sn.miss .hd.open{fill:#FBFCFF;stroke:#E5466B}
+.bigcount{text-align:center;font:700 44px/1 var(--f-display);color:#fff;min-height:44px}
+.journey .rintro summary{cursor:pointer;color:var(--muted);margin:2px 0 6px}
+.journey .rintro p{margin:0 0 8px}
+.journey .node.open .dot{background:var(--paper);border-color:var(--u);color:var(--u)}
 /* v40 rudiments: library cards with tier stripes, practice screen tier buttons and rep counter */
 .filters{display:flex;flex-direction:column;gap:8px}
 .filters .seg{background:var(--sky2)}
