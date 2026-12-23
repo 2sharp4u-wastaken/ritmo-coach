@@ -418,7 +418,8 @@ body.lefty .ntn .stk.R{fill:#2350D8} body.lefty .ntn .stk.L{fill:#E2560B}
 .journey .unit h3{gap:10px}
 .journey .unit .unum{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:26px;padding:0 8px;border-radius:8px;background:color-mix(in srgb,var(--u) 25%,transparent);color:var(--u);font-size:15px}
 .journey .nodes{flex-direction:column;gap:8px;position:relative}
-.journey .nodes::before{content:"";position:absolute;inset-inline-start:31px;top:24px;bottom:24px;width:3px;border-radius:2px;background:var(--line)}
+.journey .node:not(:last-child)::after{content:"";position:absolute;inset-inline-start:30px;bottom:-10px;width:3px;height:12px;border-radius:2px;background:var(--line);z-index:0}
+.journey .node.done:not(:last-child)::after{background:var(--u)}
 .journey .node{flex:1 1 auto;background:var(--paper2);position:relative}
 .journey .node .dot{position:relative;z-index:1;background:var(--sky2);border:2px solid var(--line)}
 .journey .node.done .dot{background:var(--u);border-color:var(--u);color:#fff}
@@ -439,7 +440,7 @@ body.hasnav #app{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))}
 .fab:active{transform:scale(.94)}
 @media (min-width:860px){.fab{inset-inline-end:calc(50% - 400px)}}
 /* test copy: a corner tag so it is never mistaken for the kids' Ritmo */
-.testbadge{position:fixed;top:max(6px,env(safe-area-inset-top,0px));left:6px;z-index:50;background:#FFB65C;color:#4A2500;font:600 12px/1 var(--f-display);padding:5px 9px;border-radius:999px;box-shadow:0 2px 0 rgba(0,0,0,.12);pointer-events:none;opacity:.92}
+.testbadge{position:fixed;top:max(4px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:50;background:#FFB65C;color:#4A2500;font:600 12px/1 var(--f-display);padding:5px 9px;border-radius:999px;box-shadow:0 2px 0 rgba(0,0,0,.12);pointer-events:none;opacity:.92}
 </style>
 </head>
 <body>
