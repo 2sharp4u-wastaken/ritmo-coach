@@ -1,18 +1,31 @@
 // Microphone setup and calibration flow (first run, new surface, or from the parents' area).
-import { audio, measureNoise, loopbackLatency, tapLatency, measureClickBleed } from './audio.js';
+import { audio, measureNoise, loopbackLatency, tapLatency, measureClickBleed, DRUM_HE } from './audio.js';
 import { render, coachHTML, say, $, sleep, esc, mood, toast } from './ui.js';
 import * as store from './store.js';
+import { device } from './device.js';
+export { device };
 
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
+const DENIED = {
+  ios: 'הגישה למיקרופון נחסמה. ב-Safari: לחצו על aA בשורת הכתובת, בחרו "הגדרות אתר", ואז "מיקרופון" ← "אפשר". אחר כך רעננו את הדף. אם ריתמו פתוח מאייקון במסך הבית: סגרו אותו לגמרי ופתחו שוב.',
+  android: 'הגישה למיקרופון נחסמה. ב-Chrome: לחצו על הסמל שמשמאל לכתובת, בחרו "הרשאות" ← "מיקרופון" ← "אפשר", ורעננו את הדף.',
+  desktop: 'הגישה למיקרופון נחסמה. לחצו על סמל המנעול או ההגדרות ליד הכתובת, אפשרו "מיקרופון" ורעננו את הדף.',
+};
+const NODEVICE = {
+  ios: 'המיקרופון לא זמין. בדקו שאין שיחה פעילה או אפליקציה אחרת שמקליטה, וש-Safari מורשה להשתמש במיקרופון (הגדרות ← אפליקציות ← Safari ← מיקרופון).',
+  android: 'המיקרופון לא זמין. בדקו שאין שיחה פעילה או אפליקציה אחרת שמקליטה, ונסו שוב.',
+  desktop: 'לא נמצא מיקרופון. בדקו שהמיקרופון מחובר, שאף אפליקציה אחרת (למשל שיחת וידאו) לא משתמשת בו, ושהמחשב מרשה לדפדפן להשתמש בו.',
+};
 export function micErrorHTML(reason) {
+  const dev = device();
   const msg = {
-    denied: 'הגישה למיקרופון נחסמה. פתחו את הגדרות האתר בדפדפן (סמל המנעול ליד הכתובת), אפשרו "מיקרופון" ורעננו את הדף.',
+    denied: DENIED[dev],
     insecure: 'הדפדפן מאפשר מיקרופון רק באתר מאובטח (https) או ב-localhost. פתחו את האפליקציה מהכתובת המאובטחת שלה.',
     unsupported: 'הדפדפן הזה לא תומך בהקלטה. נסו Chrome, Safari או Edge מעודכנים.',
-    nodevice: 'לא נמצא מיקרופון. בדקו שהמכשיר מחובר ושאף אפליקציה אחרת לא משתמשת בו.',
+    nodevice: NODEVICE[dev],
     worklet: 'הדפדפן לא הצליח לטעון את מנוע ההאזנה. נסו לעדכן את הדפדפן.',
-    nomidi: 'הדפדפן הזה לא תומך בחיבור לתופים חשמליים (MIDI). פתחו את האפליקציה ב-Chrome או Edge במחשב (Safari לא תומך).',
+    nomidi: dev === 'desktop' ? 'הדפדפן הזה לא תומך בחיבור לתופים חשמליים (MIDI). פתחו את ריתמו ב-Chrome או Edge (Safari לא תומך).' : 'בטלפון ובטאבלט אי אפשר לחבר תופים חשמליים. פתחו את ריתמו ב-Chrome או Edge במחשב, או בחרו "מיקרופון במקום" והניחו את המכשיר ליד התופים.',
     mididenied: 'הגישה לתופים נחסמה. בהגדרות האתר (סמל המנעול ליד הכתובת) אפשרו "מכשירי MIDI" ורעננו את הדף.',
     nokit: 'לא נמצאו תופים מחוברים. חברו את מודול ה-Alesis למחשב בכבל USB, הדליקו אותו, ולחצו "נסו שוב".',
   }[reason] || 'משהו השתבש עם המיקרופון.';
@@ -54,6 +67,36 @@ async function skipCalibration(p) {
   store.save(); applyCalib(p);
   toast('דילגנו על הכיול. אפשר לכייל מאזור ההורים.');
   return true;
+}
+
+// After setup: the child plays a few strokes and sees each one heard, so a parent knows it works before leaving.
+// Resolves 'ok', 'recal' or 'skip'.
+export async function guidedCheck(p, need = 3) {
+  const kit = p.settings.surface === 'kit';
+  applyCalib(p); audio.config({ refractory: 0.15, enabled: true });
+  render(`${coachHTML('')}<div class="card col center"><h3>בדיקה אחרונה</h3>
+    <p>${kit ? 'תכה על כל תוף שתרצה, שלוש פעמים.' : `תכה ${need} מכות על ה${p.settings.surface === 'pad' ? 'פד' : 'כרית'}. כל מכה שאני שומע מדליקה עיגול.`}</p>
+    <div class="hitdots" id="dots">${'<span></span>'.repeat(need)}</div><p class="small" id="ckDrum">&nbsp;</p>
+    <p class="muted small" id="ckMsg">מקשיב...</p>
+    <div class="row" style="justify-content:center" id="ckBtns" hidden>${kit ? '' : '<button class="btn" id="ckRecal">כיול מחדש</button>'}<button class="btn" id="ckRetry">נסה שוב</button><button class="btn quiet" id="ckSkip">להמשיך בכל זאת</button></div></div>`);
+  say(kit ? 'בדיקה אחרונה: תכה על תוף שלוש פעמים.' : `בדיקה אחרונה: תכה ${need} מכות, ואני אראה לך שאני שומע.`);
+  let n = 0;
+  const heard = await new Promise(res => {
+    const off = audio.onOnset(o => {
+      const d = $('#dots'); if (d && d.children[n]) d.children[n].classList.add('on'); n++;
+      if (o.midi && $('#ckDrum')) $('#ckDrum').textContent = DRUM_HE[o.pad] || DRUM_HE[o.drum] || '';
+      if (n >= need) { off(); clearTimeout(t); res(true); }
+    });
+    const t = setTimeout(() => { off(); res(false); }, 12000);
+  });
+  if (heard) { mood('cheer'); audio.sfx('soft'); $('#ckMsg').textContent = 'שומע אותך מצוין ✓'; await say('שומע אותך מצוין!'); mood(null); return 'ok'; }
+  $('#ckMsg').textContent = n ? `שמעתי רק ${n} מכות.` : 'לא שמעתי אף מכה.';
+  $('#ckBtns').hidden = false;
+  await say(kit ? 'לא שמעתי את התופים. בדקו שהמודול דלוק ומחובר בכבל.' : 'לא שמעתי מספיק. אולי המיקרופון מכוסה, או שהמכשיר רחוק מדי.');
+  if (!kit) $('#ckMsg').textContent += ' נסו לקרב את המכשיר, לבדוק שהמיקרופון לא מכוסה, או לכייל מחדש.';
+  const a = await new Promise(res => { $('#ckRetry').onclick = () => res('retry'); $('#ckSkip').onclick = () => res('skip'); if ($('#ckRecal')) $('#ckRecal').onclick = () => res('recal'); });
+  if (a === 'retry') return guidedCheck(p, need);
+  return a;
 }
 
 // Full calibration. Returns true when saved.

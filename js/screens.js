@@ -6,7 +6,7 @@ import { planSession, targetOf, startOf } from './coach.js';
 import { TIPS } from './grader.js';
 import * as store from './store.js';
 import { render, coachHTML, say, mood, $, $$, esc, toast, setMirror, confirmBox, setVoice, hasHebrewVoice, hebrewVoices, voiceChoiceName, chooseVoice, voiceTest, stickHTML } from './ui.js';
-import { calibrationFlow, ensureMic, micErrorHTML } from './calib.js';
+import { calibrationFlow, ensureMic, micErrorHTML, guidedCheck } from './calib.js';
 import { runSession, STEP_ICON, STEP_NAME } from './session.js';
 import { BEATS, BEAT_BY_ID, beatState, beatsMenu, ROCK, openItem } from './beats.js';
 import { LIMBS, LIMB_BY_ID, limbState, limbsMenu, limbStars, LIMB_GAME } from './limbs.js';
@@ -18,6 +18,18 @@ import { freePractice } from './practice.js';
 import { weeklySummary, weekStart } from './summary.js';
 
 const fmtMin = sec => `היום: ${Math.floor(sec / 60)} דק׳ נגינה`;
+// first-run questions: why the drummer plays (sets the daily minutes) and the music they like (for songs later)
+const GOAL_OPTS = [
+  ['fun', '😄', 'בשביל הכיף', 'קצת כל יום'],
+  ['lessons', '🎓', 'לומד אצל מורה', 'תרגול בין השיעורים'],
+  ['band', '🎸', 'לנגן בלהקה', 'רוצה להתקדם מהר'],
+  ['start', '🌱', 'רק מתחיל', 'עוד לא ניגנתי'],
+];
+const GOAL_MIN = { fun: 5, lessons: 10, band: 15, start: 10 };
+const MUSIC_OPTS = [
+  ['rock', '🤘', 'רוק', ''], ['pop', '🎤', 'פופ', ''], ['israeli', '🇮🇱', 'מוזיקה ישראלית', ''],
+  ['hiphop', '🎧', 'היפ הופ', ''], ['any', '🎶', 'הכל', ''],
+];
 const AVATARS = ['🦊', '🐯', '🐼', '🦁', '🐸', '🐙', '🦖', '🐧'];
 
 export function route() {
@@ -89,6 +101,9 @@ async function onboarding(existing, backTo = null) {
     $$('[data-av]').forEach(b => b.onclick = () => { $$('[data-av]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); draft.avatar = b.dataset.av; });
     await new Promise(r => $('#next').onclick = r);
     draft.name = nm.value.trim();
+    // 2b. what the drummer wants, and what music they like (the goal sets the daily session length)
+    draft.goal = await choose(`${draft.name}, למה אתה רוצה לתופף?`, GOAL_OPTS, 'למה אתה רוצה לתופף?');
+    draft.music = await choose('איזו מוזיקה אתה הכי אוהב?', MUSIC_OPTS, 'איזו מוזיקה אתה הכי אוהב?');
     // 3. surface
     draft.surface = await choose(`על מה אתה מתופף, ${draft.name}?`, [
       ['pad', '🥁', 'פד אימון', 'המקל קופץ בחזרה'],
@@ -103,7 +118,8 @@ async function onboarding(existing, backTo = null) {
       ['yes', '🎧', 'עם אוזניות', 'מדויק יותר, מומלץ'],
     ], 'יש לך אוזניות? עם אוזניות אני שומע אותך יותר טוב.')) === 'yes';
     existing = store.create(draft.name, draft.avatar);
-    existing.settings.surface = draft.surface; existing.settings.headphones = draft.headphones; existing.settings.lefty = draft.lefty; store.save();
+    existing.settings.surface = draft.surface; existing.settings.headphones = draft.headphones; existing.settings.lefty = draft.lefty;
+    existing.settings.goal = draft.goal; existing.settings.music = draft.music; existing.settings.sessionMin = GOAL_MIN[draft.goal] || 10; store.save();
     if (draft.surface === 'kit' && !store.kitSide()) await askKit();
     mirror(existing);
   }
@@ -114,18 +130,25 @@ async function onboarding(existing, backTo = null) {
     ${kit ? `<div class="card col"><h3>להורים: חיבור התופים</h3>
     <p>חברו את מודול התופים למחשב בכבל USB והדליקו אותו. ריתמו מקבל מהתופים כל מכה: איזה תוף, מתי ובאיזו עוצמה. לא צריך מיקרופון ולא כיול.</p>
     <p class="muted small">עובד ב-Chrome או Edge במחשב (Mac או Windows). הדפדפן יבקש אישור ל"מכשירי MIDI".</p>
-    <div id="micErr"></div><div><button class="btn primary" id="mic">חיבור לתופים</button></div></div>` : `<div class="card col"><h3>להורים: גישה למיקרופון</h3>
+    <div id="micErr"></div><div class="row"><button class="btn primary" id="mic">חיבור לתופים</button><button class="btn quiet" id="toMic" hidden>מיקרופון במקום</button></div></div>` : `<div class="card col"><h3>להורים: גישה למיקרופון</h3>
     <p>ריתמו מקשיב למכות דרך המיקרופון כדי לבדוק דיוק, יציבות ועוצמה. הצליל מעובד רק במכשיר הזה ולא נשמר או נשלח לשום מקום.</p>
     <p class="muted small">הדפדפן יבקש אישור. אחר כך נעשה כיול קצר של דקה.</p>
     <div id="micErr"></div><div><button class="btn primary" id="mic">אפשר מיקרופון</button></div></div>`}`);
   say('עכשיו צריך עזרה קטנה מאבא או אמא, כדי שאוכל לשמוע אותך.');
   for (;;) {
-    await new Promise(r => $('#mic').onclick = r);
+    const a = await new Promise(r => { $('#mic').onclick = () => r('mic'); if ($('#toMic')) $('#toMic').onclick = () => r('toMic'); });
+    if (a === 'toMic') { p.settings.surface = 'pad'; store.save(); return onboarding(p, backTo); }
     const r = await ensureMic(p);
     if (r.ok) break;
     $('#micErr').innerHTML = micErrorHTML(r.reason);
+    if ($('#toMic')) $('#toMic').hidden = false; // a kit that won't connect: the microphone works on any device
   }
   await calibrationFlow(p);
+  for (;;) {
+    const c = await guidedCheck(p);
+    if (c !== 'recal') break;
+    await calibrationFlow(p);
+  }
   p.onboarded = true; store.save(); wizardCancel(false);
   render(`${coachHTML('', true)}<div class="card col center"><h2>מוכנים!</h2><p>כל יום אימון קצר. אני מחליט מה לתרגל, ואתה רק מתופף.</p>
     <div class="row" style="justify-content:center"><button class="btn primary huge" id="go">לאימון הראשון</button></div></div>`);
@@ -420,6 +443,8 @@ function settings(p, el) {
   const seg = (key, opts) => `<div class="seg" data-key="${key}">${opts.map(([v, t]) => `<button data-v="${v}" class="${String(S[key]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   el.innerHTML = `
     <div class="card">
+      <div class="setrow"><span class="lbl"><b>מטרה</b><br><span class="muted small">נבחרה בהרשמה; קובעת את אורך האימון ההתחלתי</span></span>${seg('goal', GOAL_OPTS.map(([v, , t]) => [v, t]))}</div>
+      <div class="setrow"><span class="lbl"><b>מוזיקה אהובה</b><br><span class="muted small">לבחירת שירים בהמשך</span></span>${seg('music', MUSIC_OPTS.map(([v, , t]) => [v, t]))}</div>
       <div class="setrow"><span class="lbl"><b>אורך אימון</b><br><span class="muted small">המאמן מתאים כמה סיבובים יהיו</span></span>${seg('sessionMin', [[5, '5 דק׳'], [10, '10'], [15, '15'], [20, '20']])}</div>
       <div class="setrow" data-nomirror><span class="lbl"><b>מתופף ימני או שמאלי</b><br><span class="muted small">שמאלי: התופים מסודרים הפוך, וכל ההוראות במשחק מתהפכות (יד שמאל מובילה, בס ברגל שמאל, היי-האט ברגל ימין)</span></span>${seg('lefty', [['false', 'ימני'], ['true', 'שמאלי']])}</div>
       <div class="setrow"><span class="lbl"><b>משטח</b><br><span class="muted small">משנה מסנן, טיק-טק, יעדי מהירות (כרית: 10% לאט יותר)</span></span>${seg('surface', [['pad', 'פד'], ['pillow', 'כרית / ספר'], ['kit', 'תופים חשמליים']])}</div>
