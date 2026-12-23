@@ -13,3 +13,12 @@ export function tapTempo(times) {
   return clampBpm(60 / gaps[gaps.length >> 1]);
 }
 export function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+
+// Gap metronome: `on` bars with the click, then `off` silent bars, over and over (off = 0: always clicking).
+// Beat 1 may be accented; single beats of the bar may be muted. Returns what to do on beat number `beat` (from 0).
+export const GAP_OPTS = [[0, 0], [1, 1], [2, 2], [4, 4], [2, 1]];
+export function clickPlan(beat, { on = 0, off = 0, accent = true, mute = [] } = {}) {
+  const bar = Math.floor(beat / 4), n = ((beat % 4) + 4) % 4;
+  const silentBar = off > 0 && on > 0 && bar % (on + off) >= on;
+  return { n, bar, silentBar, sound: !silentBar && !mute[n], strong: accent && n === 0 };
+}
