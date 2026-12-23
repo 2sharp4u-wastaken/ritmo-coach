@@ -1,10 +1,10 @@
-// ?demo in the address: on a device with no players yet, makes one sample player with some progress,
-// so the screens can be looked at without the microphone setup. It never touches existing players.
+// ?demo in the address: on a device with no set-up players yet, makes one sample player with some progress,
+// so the screens can be looked at without the microphone setup. It never changes or removes existing players.
 import * as store from './store.js';
 import { SKILLS } from './curriculum.js';
 
 export function seedDemo() {
-  if (!new URLSearchParams(location.search).has('demo') || store.all().length) return false;
+  if (!new URLSearchParams(location.search).has('demo') || store.all().some(x => x.onboarded)) return false;
   const p = store.create('דמו', '🦊');
   Object.assign(p.settings, { lefty: false, goal: 'lessons', music: 'rock', sessionMin: 10, voice: false });
   p.calib.pad = { threshold: 0.02, noise: 0, hitLevel: 0, latency: 0.08, bleed: 0, method: 'skipped', ts: Date.now() };
