@@ -8,6 +8,7 @@ import { speedUp, SPEEDUP_SCORE } from './coach.js';
 import * as store from './store.js';
 import { render, coachHTML, say, mood, $, $$, esc, confetti, keepAwake, starsHTML, stopSpeaking } from './ui.js';
 import { calibrationFlow, ensureMic, applyCalib, micErrorHTML } from './calib.js';
+import { notationSVG, markNote } from './notation.js';
 
 const STEP = 4, BARS = 4, COUNT_IN = 4;
 const COUNTS = ['1', '+', '2', '+', '3', '+', '4', '+'];
@@ -49,13 +50,16 @@ export function gameState(G, p, id) {
 export const beatState = (p, id) => gameState(ROCK, p, id);
 export const gameStars = (G, p) => G.items.reduce((a, b) => a + gameState(G, p, b.id).stars, 0);
 const nextItem = (G, p) => G.items.find(b => gameState(G, p, b.id).stars < 2) || null;
+// grid steps per bar: 8 (8th notes) unless the game says 16
+const N = G => G.steps || 8;
 
 function gridHTML(G, item, mini = false) {
-  const cells = (cls, on) => COUNTS.map((_, k) => `<i class="${cls} ${on.includes(k) ? 'x' : ''}" data-col="${k}"></i>`).join('');
-  return `<div class="bgrid${mini ? ' mini' : ''}" dir="ltr">
+  const steps = Array.from({ length: N(G) }, (_, k) => k);
+  const cells = (cls, on) => steps.map(k => `<i class="${cls} ${on.includes(k) ? 'x' : ''}" data-col="${k}"></i>`).join('');
+  return `<div class="bgrid${mini ? ' mini' : ''}${N(G) === 16 ? ' s16' : ''}" dir="ltr">
     ${mini ? '' : `<span></span>${G.counts.map((c, k) => `<b data-col="${k}">${c}</b>`).join('')}`}
     ${item.rows.map(r => `${mini ? '' : `<span>${r.name}</span>`}${cells(r.cls, r.on)}`).join('')}
-    ${mini ? '' : `<span></span>${COUNTS.map((_, k) => `<i class="res" data-res="${k}"></i>`).join('')}`}
+    ${mini ? '' : `<span></span>${steps.map(k => `<i class="res" data-res="${k}"></i>`).join('')}`}
   </div>`;
 }
 
@@ -93,6 +97,7 @@ function itemScreen(G, p, item, onExit, log, result = null, { listen = false } =
     ${coachHTML('')}
     <div class="stagecard">
       <div class="hwinfo"><span>${esc(item.title)}</span><span class="tnum">${st.best ? `הכי טוב: ${st.best}` : ''}</span></div>
+      ${G.notation ? `<div class="notation" id="gNtn">${notationSVG(G.notation(item))}</div>` : ''}
       <div class="bstage">${gridHTML(G, item)}<div class="bcount" id="bcount"></div></div>
       ${G.sayCount ? '<div class="saycount" id="saycount" aria-hidden="true"></div>' : ''}
       <p class="lookhint">${item.how ? esc(item.how) + ' ' : ''}${G.hint}</p>
@@ -144,6 +149,7 @@ export function openItem(G, p, id, onExit) {
 // Moves the playhead (and the big count, if the game shows one) to an 8th-note slot.
 function showSlot(G, slot) {
   $$('.bgrid [data-col]').forEach(e => e.classList.toggle('on', +e.dataset.col === slot));
+  markNote($('#gNtn'), slot);
   const sc = $('#saycount'); if (sc) sc.textContent = slot < 0 ? '' : G.counts[slot];
 }
 
@@ -158,18 +164,18 @@ function loopTo(G, item, bpm) {
   } else if (loop.item === item && loop.bpm === bpm) return;
   else audio.stopAll(); // drop what was already scheduled for the old pattern
   const L = loop, outLat = (audio.ctx.outputLatency || audio.ctx.baseLatency) || 0;
-  Object.assign(L, { G, item, bpm, iv: 30 / bpm, t0: audio.now() + (fresh ? 0.25 : 0.12), next: 0, lastSlot: -1 });
+  Object.assign(L, { G, item, bpm, iv: 240 / bpm / N(G), t0: audio.now() + (fresh ? 0.25 : 0.12), next: 0, lastSlot: -1 });
   const schedule = () => { // keep about half a second scheduled ahead
     if (audio.scheduled.length > 400) audio.scheduled = audio.scheduled.slice(-100); // older sounds have finished
     for (; L.t0 + L.next * L.iv < audio.now() + 0.5; L.next++) {
-      const t = L.t0 + L.next * L.iv, s = L.next % 8;
-      if (s % 2 === 0) audio.click(t, s === 0);
+      const t = L.t0 + L.next * L.iv, s = L.next % N(L.G);
+      if (s % (N(L.G) / 4) === 0) audio.click(t, s === 0);
       L.item.rows.forEach(r => { if (r.on.includes(s)) audio.drum(t, r.cls); });
     }
   };
   const draw = () => {
     const slot = Math.floor((audio.now() - outLat - L.t0) / L.iv);
-    if (slot >= 0 && slot !== L.lastSlot) { showSlot(L.G, slot % 8); L.lastSlot = slot; }
+    if (slot >= 0 && slot !== L.lastSlot) { showSlot(L.G, slot % N(L.G)); L.lastSlot = slot; }
     L.raf = requestAnimationFrame(draw);
   };
   clearInterval(L.timer); cancelAnimationFrame(L.raf);
@@ -199,23 +205,23 @@ async function prepareMic(p) {
 // Grades one take. Resolves with the grader's metrics, or null if stopped.
 function playTake(G, p, item, bpm, { bars = BARS }) {
   return new Promise(resolve => {
-    const c = store.calib(p) || { latency: 0.08, bleed: 0 }, beatLen = 60 / bpm, iv = beatLen / 2;
+    const c = store.calib(p) || { latency: 0.08, bleed: 0 }, beatLen = 60 / bpm, n = N(G), iv = beatLen * 4 / n;
     const t0 = audio.now() + 0.5 + COUNT_IN * beatLen;
     const cyc = G.cyc(item), notes = [];
-    for (let b = 0; b < bars; b++) cyc.forEach((x, i) => notes.push({ k: notes.length, t: t0 + (b * 8 + x.col) * iv, hand: x.hand, acc: x.acc, pos: i, col: x.col, match: null }));
+    for (let b = 0; b < bars; b++) cyc.forEach((x, i) => notes.push({ k: notes.length, t: t0 + (b * n + x.col) * iv, hand: x.hand, acc: x.acc, pos: i, col: x.col, match: null }));
     const clicks = []; for (let b = -COUNT_IN; b < bars * 4; b++) clicks.push({ t: t0 + b * beatLen, strong: ((b % 4) + 4) % 4 === 0, countIn: b < 0, n: -b });
-    const round = { notes, clicks, iv, beat: beatLen, t0, end: t0 + bars * 8 * iv, cycleLen: cyc.length, cyc, dynMode: item.dyn || G.dyn || 'all' };
+    const round = { notes, clicks, iv, beat: beatLen, t0, end: t0 + bars * n * iv, cycleLen: cyc.length, cyc, dynMode: item.dyn || G.dyn || 'all' };
     applyCalib(p);
     audio.config({ refractory: Math.max(0.035, iv * 0.45), enabled: true });
     // only the metronome while grading, unless headphones keep the kit out of the mic
     clicks.forEach(k => audio.click(k.t, k.strong));
     const kit = p.settings.surface === 'kit' && audio.input === 'midi';
-    if (p.settings.headphones && !kit) for (let s = 0; s < bars * 8; s++) item.rows.forEach(r => { if (r.on.includes(s % 8)) audio.drum(t0 + s * iv, r.cls, 0.6); });
+    if (p.settings.headphones && !kit) for (let s = 0; s < bars * n; s++) item.rows.forEach(r => { if (r.on.includes(s % n)) audio.drum(t0 + s * iv, r.cls, 0.6); });
     if (window.__ritmo && window.__ritmo.onRound) window.__ritmo.onRound(round);
     document.body.dataset.awake = '1'; keepAwake(true);
     const opts = { latency: c.latency, bleed: p.settings.headphones ? 0 : c.bleed, hitLevel: c.hitLevel || 0 };
     // an electronic kit says which drum each hit was, so every row of the grid is graded on its own
-    const g = kit ? new KitGrader(G, item, round, bars, opts) : new Grader(round, opts);
+    const g = kit ? new KitGrader(G, item, round, bars, opts, n) : new Grader(round, opts);
     const mark = (col, j, row) => {
       const el = document.querySelector(`[data-res="${col}"]`); // the dot under a column shows its worst hit
       if (el && (!el.dataset.j || RANK[j] >= RANK[el.dataset.j])) { el.className = 'res ' + j; el.dataset.j = j; }
@@ -231,9 +237,9 @@ function playTake(G, p, item, bpm, { bars = BARS }) {
       else {
         if (cnt) cnt.textContent = '';
         const slot = Math.floor((now - t0) / iv);
-        if (slot !== lastSlot && slot < bars * 8) {
-          if (slot % 8 === 0) { $$('.res').forEach(e => { e.className = 'res'; delete e.dataset.j; }); $$('.bgrid i[data-j]').forEach(e => delete e.dataset.j); }
-          showSlot(G, slot % 8);
+        if (slot !== lastSlot && slot < bars * n) {
+          if (slot % n === 0) { $$('.res').forEach(e => { e.className = 'res'; delete e.dataset.j; }); $$('.bgrid i[data-j]').forEach(e => delete e.dataset.j); }
+          showSlot(G, slot % n);
           lastSlot = slot;
         }
       }
@@ -268,11 +274,11 @@ const FOOT_NOISE = ['pedal'];
 
 // Grades a take on an electronic kit: one Grader per grid row, fed only that row's drum, then one combined result.
 class KitGrader {
-  constructor(G, item, base, bars, opts) {
+  constructor(G, item, base, bars, opts, n = 8) {
     this.extra = 0;
     this.parts = item.rows.filter(r => r.on.length).map(r => {
       const on = [...r.on].sort((a, b) => a - b), notes = [];
-      for (let b = 0; b < bars; b++) on.forEach((col, i) => notes.push({ k: notes.length, t: base.t0 + (b * 8 + col) * base.iv, hand: r.cls === 'kick' ? 'L' : 'R', acc: false, pos: i, col, row: r.cls, match: null }));
+      for (let b = 0; b < bars; b++) on.forEach((col, i) => notes.push({ k: notes.length, t: base.t0 + (b * n + col) * base.iv, hand: r.cls === 'kick' ? 'L' : 'R', acc: false, pos: i, col, row: r.cls, match: null }));
       const cyc = on.map(col => ({ col, hand: 'R', acc: false }));
       const round = { ...base, notes, cycleLen: cyc.length, cyc, dynMode: r.cls === 'hat' ? 'all' : 'none' };
       return { cls: r.cls, accept: (G.accept && G.accept[r.cls]) || ACCEPT[r.cls] || [r.cls], g: new Grader(round, opts), round };

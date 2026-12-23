@@ -5,7 +5,7 @@
 import { parsePattern } from './curriculum.js';
 
 const TOP = 20, GAP = 8;                      // staff lines at y = 20, 28, 36, 44, 52
-const Y = { hat: TOP - GAP / 2, snare: TOP + GAP * 1.5, tom: TOP + GAP / 2, kick: TOP + GAP * 3.5 };
+const Y = { hat: TOP - GAP / 2, snare: TOP + GAP * 1.5, tom: TOP + GAP / 2, tom1: TOP + GAP / 2, tom2: TOP + GAP, tom3: TOP + GAP * 2.5, kick: TOP + GAP * 3.5 };
 const BEAT = 80, LEFT = 58, RIGHT = 16, STEM = 26;
 
 // what is said on each note of a beat, by notes per beat
