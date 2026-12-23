@@ -46,7 +46,7 @@ export function stickBar(notes) {
 export const parseScore = bars => bars.map(b => stickBar(parseBar(b)));
 
 // ---------- drawing ----------
-const TOP = 34, GAP = 8, SN = TOP + GAP * 1.5, STEM = 26;
+const TOP = 52, GAP = 8, SN = TOP + GAP * 1.5, STEM = 26;
 const BEATW = 74, PAD = 16, HEAD = 70;           // px per beat, space after a bar line, clef and time signature
 const r1 = x => Math.round(x * 10) / 10;
 export const barW = () => 4 * BEATW + PAD * 2;
@@ -78,7 +78,7 @@ export function scoreSVG(bars, { count = true, sticking = true } = {}) {
     const xe = x0 + barW();
     parts.push(b === nB - 1 ? `<rect class="ink" x="${xe - 6}" y="${TOP}" width="1.4" height="${GAP * 4}"/><rect class="ink" x="${xe - 3}" y="${TOP}" width="4" height="${GAP * 4}"/>`
       : `<rect class="ink" x="${xe - 1}" y="${TOP}" width="1.2" height="${GAP * 4}"/>`);
-    parts.push(`<text class="bnum" x="${x0 + 4}" y="${TOP - 22}">${b + 1}</text>`);
+    parts.push(`<text class="bnum" x="${x0 + 4}" y="${TOP - 40}">${b + 1}</text>`);
     const stems = [];
     notes.forEach((n, i) => {
       const beat = b * 4 + n.start / TPB, x = r1(n.kind === 'w' && n.rest ? x0 + barW() / 2 : xAt(beat, nB));
@@ -92,7 +92,7 @@ export function scoreSVG(bars, { count = true, sticking = true } = {}) {
         if (sticking) g.push(`<text class="stk ${n.hand}" x="${x}" y="${TOP + GAP * 4 + 20}">${n.hand}</text>`);
       }
       if (n.dot) g.push(`<circle class="ink" cx="${r1(x + 10)}" cy="${n.rest ? TOP + GAP * 1.5 : SN - 2}" r="1.8"/>`);
-      if (count) g.push(`<text class="cnt${n.start % TPB === 0 ? ' beat' : ''}${n.rest ? ' rest' : ''}" x="${x}" y="${TOP - 8}">${countAt(n.start)}</text>`);
+      if (count) g.push(`<text class="cnt${n.start % TPB === 0 ? ' beat' : ''}${n.rest ? ' rest' : ''}" x="${x}" y="${TOP - 25}">${countAt(n.start)}</text>`);
       parts.push(`<g class="sn${n.rest ? ' r' : ''}" data-i="${marks.length}">${g.join('')}</g>`);
       marks.push({ bar: b, i, x, beat, rest: n.rest, hand: n.hand, kind: n.kind });
     });
@@ -116,7 +116,7 @@ export function scoreSVG(bars, { count = true, sticking = true } = {}) {
       if (grp[0].n.kind === 't') parts.push(`<text class="tup" x="${r1((a + z) / 2)}" y="${top - 4}">3</text>`);
     }
   });
-  const svg = `<svg class="scr" dir="ltr" width="${W}" height="${TOP + GAP * 4 + 30}" viewBox="0 0 ${W} ${TOP + GAP * 4 + 30}" role="img" aria-label="תווים">${parts.join('')}<rect class="phead" id="phead" x="-10" y="${TOP - 18}" width="3" height="${GAP * 4 + 30}" rx="1.5"/></svg>`;
+  const svg = `<svg class="scr" dir="ltr" width="${W}" height="${TOP + GAP * 4 + 30}" viewBox="0 0 ${W} ${TOP + GAP * 4 + 30}" role="img" aria-label="תווים">${parts.join('')}<rect class="phead" id="phead" x="-10" y="${TOP - 38}" width="3" height="${GAP * 4 + 52}" rx="1.5"/></svg>`;
   return { svg, width: W, marks };
 }
 function flagSVG(x, top, n) {

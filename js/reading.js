@@ -17,11 +17,12 @@ export function readState(p, id) {
 }
 export const readStars = p => LESSONS.reduce((a, l) => a + readState(p, l.id).stars, 0);
 const starsOf = p => id => readState(p, id).stars;
+const isOpen = (p, id) => !!p.settings.openAll || lessonOpen(id, starsOf(p));
 
 let log = null;
 export function readMenu(p, onExit) {
   if (!log) log = { ts: Date.now(), rounds: 0, xp: 0, best: 0, seconds: 0 };
-  const next = LESSONS.find(l => readState(p, l.id).stars < PASS_STARS && lessonOpen(l.id, starsOf(p)));
+  const next = LESSONS.find(l => readState(p, l.id).stars < PASS_STARS && isOpen(p, l.id));
   const line = !next ? 'סיימת את כל קורס הקריאה! אפשר לחזור לכל שיעור ולנסות לקבל שלושה כוכבים.'
     : readState(p, next.id).plays ? `ממשיכים לקרוא: ${next.title}.` : `בוא נלמד לקרוא תווים! השיעור הבא: ${next.title}.`;
   render(`
@@ -30,7 +31,7 @@ export function readMenu(p, onExit) {
     <div class="journey">${CHAPTERS.map((c, ci) => `<div class="unit" style="--u:${c.color}">
       <h3><span class="unum">${ci + 1}</span><span class="grow">${esc(c.title)}</span></h3>
       <details class="rintro"><summary class="small">מה לומדים כאן?</summary><p class="small">${esc(c.intro)}</p></details>
-      <div class="nodes">${c.lessons.map(l => { const st = readState(p, l.id), open = lessonOpen(l.id, starsOf(p)), done = st.stars >= PASS_STARS;
+      <div class="nodes">${c.lessons.map(l => { const st = readState(p, l.id), open = isOpen(p, l.id), done = st.stars >= PASS_STARS;
         return `<button class="node ${done ? 'done' : open ? (next && next.id === l.id ? 'now' : 'open') : 'locked'}" data-les="${l.id}"><span class="dot">${done ? '✓' : open ? '▶' : '🔒'}</span><div class="grow"><div class="t">${esc(l.title)}</div><div class="s">${l.bars.length} תיבות · ${st.bpm || l.bpm} פעימות בדקה</div></div>${st.plays ? starsHTML(st.stars) : ''}</button>`; }).join('')}</div>
     </div>`).join('')}</div>`);
   say(line);
@@ -40,7 +41,7 @@ export function readMenu(p, onExit) {
     log = null; onExit();
   };
   $$('[data-les]').forEach(b => b.onclick = () => {
-    if (!lessonOpen(b.dataset.les, starsOf(p))) return toast('השיעור ייפתח אחרי שתקבל שני כוכבים בשיעור הקודם 🔒');
+    if (!isOpen(p, b.dataset.les)) return toast('השיעור ייפתח אחרי שתקבל שני כוכבים בשיעור הקודם 🔒');
     lessonScreen(p, LESSON_BY_ID[b.dataset.les], onExit);
   });
 }

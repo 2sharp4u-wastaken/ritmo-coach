@@ -6,7 +6,7 @@ import { SKILLS } from './curriculum.js';
 export function seedDemo() {
   if (!new URLSearchParams(location.search).has('demo') || store.all().some(x => x.onboarded)) return false;
   const p = store.create('דמו', '🦊');
-  Object.assign(p.settings, { lefty: false, goal: 'lessons', music: 'rock', sessionMin: 10, voice: false });
+  Object.assign(p.settings, { lefty: false, goal: 'lessons', music: 'rock', sessionMin: 10, voice: false, openAll: true });
   p.calib.pad = { threshold: 0.02, noise: 0, hitLevel: 0, latency: 0.08, bleed: 0, method: 'skipped', ts: Date.now() };
   p.onboarded = true;
   const now = Date.now(), DAY = 86400000;

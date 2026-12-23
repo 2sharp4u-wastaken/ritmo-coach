@@ -496,6 +496,7 @@ function settings(p, el) {
         <p class="muted small">"טום וסנר": כל יד על התוף שבצד שלה, ריתמו יודע איזו יד הכתה ובודק שהידיים לא מתחלפות. "הכל על הסנר": כמו על פד, בלי בדיקת ידיים.</p>
         <div class="row"><button class="btn" id="kitTest">🎛️ בדיקת תופים</button><span class="small" id="kitName"></span></div>
         <div class="kitlog" id="kitLog"></div></div>` : ''}
+      <div class="setrow"><span class="lbl"><b>שיעורים ופסים</b><br><span class="muted small">"הכל פתוח" פותח את כל שיעורי הקריאה ופסי הרודימנטים, בלי לחכות לכוכבים. טוב לניסיון</span></span>${seg('openAll', [[false, 'לפי הסדר'], [true, 'הכל פתוח']])}</div>
       <div class="setrow"><span class="lbl"><b>אוזניות</b><br><span class="muted small">עם אוזניות: צלילי עזרה בתחילת שלב, אין סינון טיק-טק</span></span>${seg('headphones', [[false, 'בלי'], [true, 'עם']])}</div>
       <div class="setrow"><span class="lbl"><b>עוצמת טיק-טק</b></span><input type="range" id="vol" min="0.2" max="1" step="0.05" value="${S.volume}" style="flex:1;min-width:150px"></div>
     </div>

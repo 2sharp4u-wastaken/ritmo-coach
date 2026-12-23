@@ -13,6 +13,7 @@ import { calibrationFlow, ensureMic, applyCalib, micErrorHTML } from './calib.js
 import { kitSplit } from './session.js';
 import { CATS, TIERS, RUDIMENTS, RUD_BY_ID, parseCycle, hasGrace, rudBar, rudRound, cleanReps, blankState, isLearned, tierOpen, startBpm, tierEarned, filterRuds } from './rudlib.js';
 
+const open = (p, st, i) => !!p.settings.openAll || tierOpen(st, i);
 const COUNT_IN = 4, STEP = 4, MIN_BPM = 36, MAX_BPM = 160, REPS = [4, 8];
 // a kit sends each grace note as its own hit; hits this close after the last one are the same flam or drag
 const KIT_MERGE = 0.06;
@@ -85,8 +86,8 @@ function rudScreen(p, r, onExit, result = null) {
     </div>
     ${result ? resultHTML(r, result) : ''}
     <div class="card col" id="opts">
-      <div class="row tierrow">${[0, 1, 2].map(i => { const open = tierOpen(st, i), b = BELTS[TIERS[i].belt];
-        return `<button class="btn tierbtn ${st.tier > i ? 'done' : ''}" data-tier="${i}" ${open ? '' : 'disabled'} style="--b:${b.color};--bi:${b.ink}"><i></i>${TIERS[i].name}<small class="tnum">${open ? r.tiers[i] : '🔒'}</small></button>`; }).join('')}</div>
+      <div class="row tierrow">${[0, 1, 2].map(i => { const isOpen = open(p, st, i), b = BELTS[TIERS[i].belt];
+        return `<button class="btn tierbtn ${st.tier > i ? 'done' : ''}" data-tier="${i}" ${isOpen ? '' : 'disabled'} style="--b:${b.color};--bi:${b.ink}"><i></i>${TIERS[i].name}<small class="tnum">${isOpen ? r.tiers[i] : '🔒'}</small></button>`; }).join('')}</div>
       <div class="row" style="justify-content:center"><button class="btn" id="slower" aria-label="לאט יותר">🐢 −</button><span class="chip tnum" id="bpmLbl">🥁 ${bpm}</span><button class="btn" id="faster" aria-label="מהר יותר">+ 🐇</button></div>
       <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
         <span class="row small" style="gap:6px">חזרות:${REPS.map(n => `<button class="btn sm ${n === reps ? 'sel' : ''}" data-reps="${n}">${n}</button>`).join('')}</span>
@@ -109,7 +110,7 @@ function rudScreen(p, r, onExit, result = null) {
     if (!on && st.tier >= 1) toast('עברת כבר פס, אז הוא נשאר מסומן כנלמד');
   };
   $('#back').onclick = () => { hw.destroy(); audio.stopAll(); stopSpeaking(); rudMenu(p, onExit); };
-  const lock = on => $$('#opts button, #back, #listen, #play').forEach(b => b.disabled = on || (b.dataset.tier && !tierOpen(st, +b.dataset.tier)));
+  const lock = on => $$('#opts button, #back, #listen, #play').forEach(b => b.disabled = on || (b.dataset.tier && !open(p, st, +b.dataset.tier)));
   $('#listen').onclick = async () => {
     await audio.init(); stopSpeaking(); lock(true);
     await take(p, r, bpm, 1, hw, { demo: true });
