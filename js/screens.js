@@ -17,6 +17,8 @@ import { LEVELS, LEVEL_BY_ID, levelState, recorderMenu, recorderStars } from './
 import { APP_VERSION, newerVersion, showUpdateBar } from './version.js';
 import { freePractice } from './practice.js';
 import { rudMenu, rudStars } from './rudiments.js';
+import { stylesMenu } from './styles.js';
+import { STYLES } from './backing.js';
 import { LINEAR, LINEAR_BY_ID, POSITIONS, POSITION_BY_ID, LINEAR_GAME, POSITION_GAME, linearMenu, linearStars, positionsMenu, positionStars } from './linear.js';
 import { readMenu, readStars } from './reading.js';
 import { LESSONS as READ_LESSONS, LESSON_BY_ID as READ_BY_ID } from './readcourse.js';
@@ -219,6 +221,7 @@ export function home() {
     ...(p.settings.surface === 'kit' ? [['feet', '👟', 'רגליים', `${FEET.length} תרגילים`, feetStars(p), FEET.length * 3, 'g-feet']] : []),
     ['read', '📖', 'קריאת תווים', `${READ_LESSONS.length} שיעורים`, readStars(p), READ_LESSONS.length * 3, 'g-read'],
     ['rud', '🎯', 'רודימנטים', `${RUDIMENTS.length} רודימנטים`, rudStars(p), RUDIMENTS.length * 3, 'g-rud'],
+    ['styles', '🎶', 'מוזיקת ליווי', `${STYLES.length} סגנונות`, null, null, 'g-styles'],
     ['free', '⏱️', 'תרגול חופשי', 'מטרונום וטיימר', null, null, 'g-free'],
     ['recorder', '🎵', 'חלילית', `${LEVELS.length} שלבים`, recorderStars(p), LEVELS.length * 3, 'g-rec'],
   ];
@@ -300,6 +303,7 @@ export function home() {
   $('#recorder').onclick = async () => { await audio.init(); recorderMenu(p, home); };
   $('#free').onclick = async () => { await audio.init(); freePractice(p, home); };
   $('#rud').onclick = async () => { await audio.init(); rudMenu(p, home); };
+  $('#styles').onclick = async () => { await audio.init(); stylesMenu(p, home); };
   $('#linear').onclick = async () => { await audio.init(); linearMenu(p, home); };
   $('#pos16').onclick = async () => { await audio.init(); positionsMenu(p, home); };
   $('#read').onclick = async () => { await audio.init(); readMenu(p, home); };

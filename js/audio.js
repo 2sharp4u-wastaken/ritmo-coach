@@ -119,13 +119,13 @@ class Engine {
   onMeter(fn) { this.meterHandlers.add(fn); return () => this.meterHandlers.delete(fn); }
 
   // ---------- sounds ----------
-  _tone(t, freq, vol, dur, type = 'sine', attack = 0.003) {
+  _tone(t, freq, vol, dur, type = 'sine', attack = 0.003, dest = this.master) {
     const c = this.ctx, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(Math.max(vol, 0.0002), t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.03);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.03);
     this.scheduled.push(o);
     return o;
   }
@@ -142,21 +142,21 @@ class Engine {
   }
   // Synth drum kit for the groove games: 'hat' (closed cymbal), 'snare', 'kick', 'tom1'..'tom3' (high to low),
   // 'pedal' (hi-hat closed by the foot), 'ride', 'crash'.
-  drum(t, kind, vol = 1) {
+  drum(t, kind, vol = 1, dest = this.master) {
     const c = this.ctx;
     const TOM = { tom1: [230, 150], tom2: [170, 110], tom3: [120, 75] }[kind];
     if (TOM) { // a pitched body that bends down, plus a little stick noise
       const o = c.createOscillator(), g = c.createGain();
       o.frequency.setValueAtTime(TOM[0], t); o.frequency.exponentialRampToValueAtTime(TOM[1], t + 0.25);
       g.gain.setValueAtTime(0.75 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
-      o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.42); this.scheduled.push(o);
+      o.connect(g).connect(dest); o.start(t); o.stop(t + 0.42); this.scheduled.push(o);
       kind = 'stick'; vol *= 0.35;
     }
     if (kind === 'kick') {
       const o = c.createOscillator(), g = c.createGain();
       o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
       g.gain.setValueAtTime(0.9 * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-      o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.32); this.scheduled.push(o);
+      o.connect(g).connect(dest); o.start(t); o.stop(t + 0.32); this.scheduled.push(o);
       return;
     }
     if (!this.noise) { const len = c.sampleRate * 0.3, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; this.noise = b; }
@@ -168,9 +168,28 @@ class Engine {
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noise; s.loop = dur > 0.28; f.type = ft; f.frequency.value = fq;
     g.gain.setValueAtTime(lv * vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(this.master); s.start(t); s.stop(t + dur + 0.02); this.scheduled.push(s);
-    if (kind === 'ride') this._tone(t, 2400, 0.05 * vol, 0.3, 'sine', 0.001); // the bell-ish ping of a ride
-    if (kind === 'snare') this._tone(t, 190, 0.35 * vol, 0.1, 'triangle', 0.001);
+    s.connect(f).connect(g).connect(dest); s.start(t); s.stop(t + dur + 0.02); this.scheduled.push(s);
+    if (kind === 'ride') this._tone(t, 2400, 0.05 * vol, 0.3, 'sine', 0.001, dest); // the bell-ish ping of a ride
+    if (kind === 'snare') this._tone(t, 190, 0.35 * vol, 0.1, 'triangle', 0.001, dest);
+  }
+  // Backing music (songs and style tracks) goes through its own volume, under the master.
+  musicBus() {
+    if (!this.music) { this.music = this.ctx.createGain(); this.music.gain.value = 0.7; this.music.connect(this.master); }
+    return this.music;
+  }
+  setMusicVolume(v) { this.musicBus().gain.value = v; }
+  // One synth note by MIDI number: 'bass' (round, low-passed), 'keys' (soft electric piano), 'lead' (a melody voice), 'skank' (short chord stab).
+  note(t, midi, dur, voice = 'keys', vol = 0.2) {
+    const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), out = this.musicBus(), g = c.createGain();
+    const V = { bass: ['sawtooth', 0.008, 520], keys: ['triangle', 0.012, 2600], lead: ['square', 0.02, 1800], skank: ['square', 0.004, 2200] }[voice] || ['triangle', 0.01, 2000];
+    const o = c.createOscillator(), lp = c.createBiquadFilter();
+    o.type = V[0]; o.frequency.setValueAtTime(f, t); lp.type = 'lowpass'; lp.frequency.value = V[2];
+    const end = t + Math.max(0.06, dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + V[1]);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * (voice === 'bass' ? 0.5 : 0.35)), end - 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    o.connect(lp).connect(g).connect(out); o.start(t); o.stop(end + 0.02); this.scheduled.push(o);
+    if (voice === 'keys') { const o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.setValueAtTime(f * 2, t); const g2 = c.createGain(); g2.gain.value = 0.25; o2.connect(g2).connect(g); o2.start(t); o2.stop(end + 0.02); this.scheduled.push(o2); }
   }
   // A soft recorder-like tone for the recorder game's demos (sounding pitch).
   flute(t, freq, dur, vol = 0.35) {
