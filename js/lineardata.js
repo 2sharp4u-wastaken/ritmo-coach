@@ -43,7 +43,7 @@ export const LINEAR_BY_ID = Object.fromEntries(LINEAR.map(x => [x.id, x]));
 const barOf = item => ({ sub: 4, slots: item.slots.map(s => s && { hand: s.hand, drums: [s.drum] }) });
 
 export const LINEAR_GAME = {
-  key: 'linear', kind: 'linear', items: LINEAR, title: '🦶 פילים לינאריים', word: 'פיל', backLabel: 'כל הפילים הלינאריים',
+  key: 'linear', kind: 'linear', items: LINEAR, title: '⚡ פילים לינאריים', word: 'פיל', backLabel: 'כל הפילים הלינאריים',
   steps: STEPS, START: 50, TARGET: 88, FLOOR: 40, counts: COUNTS16, sayCount: true, dyn: 'none', notation: barOf,
   intro: 'בפיל לינארי אף פעם לא מכים שני תופים ביחד: יד, יד, רגל, כל מכה לבד. K זה הבס. מתחילים לאט וסופרים "1 e + a".' +
     ' בתופים חשמליים אני בודק כל תוף לחוד, כולל הבס. על פד או כרית אני שומע את הזמן של כל המכות ביחד, אז את הבס אפשר לנגן ברגל על הרצפה.',

@@ -32,7 +32,7 @@ export function songsMenu(p, onExit) {
       <small class="muted">${esc(s.credit || '')}</small><small class="tnum">${'🥁'.repeat(s.level || 1)} · ${s.bpm} פעימות בדקה · ${songBars(s).length} תיבות</small></button>`; };
   const pd = SONGS.filter(s => /נחלת הכלל/.test(s.credit)), orig = SONGS.filter(s => !/נחלת הכלל/.test(s.credit)), mine = store.customSongs();
   render(`
-    <div class="row"><button class="iconbtn" id="back" aria-label="חזרה">→</button><h2 class="grow">🎵 שירים</h2><span class="chip">⭐ ${songStars(p)} / ${allSongs().length * 3}</span></div>
+    <div class="row"><button class="iconbtn" id="back" aria-label="חזרה">→</button><h2 class="grow">🎼 שירים</h2><span class="chip">⭐ ${songStars(p)} / ${allSongs().length * 3}</span></div>
     ${coachHTML('בוחרים שיר, מקשיבים איך התופים נשמעים, ואז מנגנים עם הלהקה.')}
     <h3>שירים ישנים שכולם מכירים</h3><div class="songlist">${pd.map(card).join('')}</div>
     <h3>שירים מקוריים של ריתמו</h3><div class="songlist">${orig.map(card).join('')}</div>
@@ -57,7 +57,7 @@ export function songsMenu(p, onExit) {
 }
 
 function laneHTML(bars) {
-  return bars.map((b, i) => `<div class="sbar${b.fill ? ' fill' : ''}${b.first ? ' first' : ''}" data-b="${i}" style="width:${BAR_W}px">
+  return bars.map((b, i) => `<div class="sngbar${b.fill ? ' fill' : ''}${b.first ? ' first' : ''}" data-b="${i}" style="width:${BAR_W}px">
     <div class="shead">${b.first ? `<b>${esc(b.name)}</b>` : '<b></b>'}<span>${esc(b.chord)}</span><small class="tnum">${i + 1}</small></div>
     <div class="sgrid">${rowList(b.rows).map(r => Array.from({ length: 16 }, (_, k) => `<i class="${r.cls}${r.on.includes(k) ? ' x' : ''}" data-col="${k}" data-row="${r.cls}"></i>`).join('')).join('')}</div>
   </div>`).join('');
@@ -148,14 +148,14 @@ function songScreen(p, song, onExit, result = null) {
 }
 
 // a judged hit on the chart; after the take the marks stay, so mistakes can be found
-function markCell(n, j) { const e = document.querySelector(`#laneIn .sbar[data-b="${n.bar}"] i[data-col="${n.col}"]${n.row ? `[data-row="${n.row}"]` : ''}`); if (e) e.dataset.j = j; }
+function markCell(n, j) { const e = document.querySelector(`#laneIn .sngbar[data-b="${n.bar}"] i[data-col="${n.col}"]${n.row ? `[data-row="${n.row}"]` : ''}`); if (e) e.dataset.j = j; }
 function placeHead(bar, frac) {
   const lane = $('#lane'), h = $('#lhead'); if (!lane || !h) return;
   const x = 20 + (bar + frac) * BAR_W;
   h.style.transform = `translateX(${x}px)`;
   lane.scrollLeft = Math.max(0, x - lane.clientWidth * 0.3);
-  $$('#laneIn .sbar.now').forEach(e => { if (+e.dataset.b !== bar) e.classList.remove('now'); });
-  const cur = document.querySelector(`#laneIn .sbar[data-b="${bar}"]`); if (cur) cur.classList.add('now');
+  $$('#laneIn .sngbar.now').forEach(e => { if (+e.dataset.b !== bar) e.classList.remove('now'); });
+  const cur = document.querySelector(`#laneIn .sngbar[data-b="${bar}"]`); if (cur) cur.classList.add('now');
 }
 
 async function prepareMic(p) {
