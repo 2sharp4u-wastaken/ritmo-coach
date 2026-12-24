@@ -135,7 +135,7 @@ async function onboarding(existing, backTo = null) {
     // 4. headphones (an electronic kit plays into its own headphones and doesn't need the mic)
     draft.headphones = draft.surface === 'kit' ? false : (await choose('יש אוזניות?', [
       ['no', '🔈', 'בלי אוזניות', 'הטיק-טק מהרמקול'],
-      ['yes', '🎧', 'עם אוזניות', 'מדויק יותר, מומלץ'],
+      ['yes', '🎧', 'עם אוזניות', 'מדויק יותר. עדיף עם חוט, לא בלוטות׳'],
     ], 'יש לך אוזניות? עם אוזניות אני שומע אותך יותר טוב.')) === 'yes';
     existing = store.create(draft.name, draft.avatar);
     existing.settings.surface = draft.surface; existing.settings.headphones = draft.headphones; existing.settings.lefty = draft.lefty;
@@ -510,7 +510,7 @@ function settings(p, el) {
         <div class="row"><button class="btn" id="kitTest">🎛️ בדיקת תופים</button><span class="small" id="kitName"></span></div>
         <div class="kitlog" id="kitLog"></div></div>` : ''}
       <div class="setrow"><span class="lbl"><b>שיעורים ופסים</b><br><span class="muted small">"הכל פתוח" פותח את כל שיעורי הקריאה ופסי הרודימנטים, בלי לחכות לכוכבים. טוב לניסיון</span></span>${seg('openAll', [[false, 'לפי הסדר'], [true, 'הכל פתוח']])}</div>
-      <div class="setrow"><span class="lbl"><b>אוזניות</b><br><span class="muted small">עם אוזניות: צלילי עזרה בתחילת שלב, אין סינון טיק-טק</span></span>${seg('headphones', [[false, 'בלי'], [true, 'עם']])}</div>
+      <div class="setrow"><span class="lbl"><b>אוזניות</b><br><span class="muted small">עם אוזניות: צלילי עזרה בתחילת שלב, אין סינון טיק-טק. אוזניות או רמקול בלוטות׳ מאחרים את הצליל: עדיף עם חוט, או לכייל מחדש</span></span>${seg('headphones', [[false, 'בלי'], [true, 'עם']])}</div>
       <div class="setrow"><span class="lbl"><b>עוצמת טיק-טק</b></span><input type="range" id="vol" min="0.2" max="1" step="0.05" value="${S.volume}" style="flex:1;min-width:150px"></div>
     </div>
     <div class="card col"><h3>גרסה</h3><div class="row"><span class="grow">האפליקציה בגרסה <b class="tnum">${APP_VERSION}</b></span><button class="btn" id="checkUpd">בדיקת עדכונים</button></div></div>

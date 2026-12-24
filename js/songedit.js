@@ -4,6 +4,7 @@
 import { audio } from './audio.js';
 import * as store from './store.js';
 import { render, coachHTML, say, $, $$, esc, toast, keepAwake, stopSpeaking, confirmBox } from './ui.js';
+import { btSlotHTML, fillBtSlot } from './calib.js';
 import { STYLES, STYLE_BY_ID } from './backing.js';
 import { GROOVES, FILLS, SONGS, validateSong, rowList, songBars, chartPos } from './songs.js';
 import { tapTempo } from './tempo.js';
@@ -105,6 +106,7 @@ export async function ownFile(p, back) {
     <div class="card col">
       <label class="btn" for="file">📂 בחירת קובץ שמע</label><input type="file" id="file" accept="audio/*" hidden>
       <p class="small" id="fname">עוד לא נבחר קובץ.</p>
+      ${btSlotHTML()}
       <label class="col small">מה להציג<select class="field" id="chart"><option value="">מקצב אחד שחוזר</option>${charts.map(s => `<option value="${esc(s.id)}" ${s.id === set.chart ? 'selected' : ''}>🎼 ${esc(s.title)}</option>`).join('')}</select></label>
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
         <label class="col small">מהירות השיר<input class="field tnum" id="bpm" type="number" min="40" max="220" value="${set.bpm}" style="width:90px"></label>
@@ -120,6 +122,7 @@ export async function ownFile(p, back) {
     <div class="stagecard"><div id="ogrid"></div><div class="lane" id="olane" dir="ltr" hidden><div class="laneIn" id="olaneIn"></div></div>
       <div class="fpbeats" id="beats" dir="ltr" style="justify-content:center"><i></i><i></i><i></i><i></i></div></div>
     <div class="row" style="justify-content:center"><button class="btn primary huge" id="go" disabled>נגן ▶</button></div>`);
+  fillBtSlot();
   const grid = () => { const rows = rowList(GROOVES[set.groove]);
     $('#ogrid').innerHTML = `<div class="bgrid s16" dir="ltr"><span></span>${COUNTS16.map((c, k) => `<b data-col="${k}">${c}</b>`).join('')}${rows.map(r => `<span>${r.name}</span>${COUNTS16.map((_, k) => `<i class="${r.cls} ${r.on.includes(k) ? 'x' : ''}" data-col="${k}"></i>`).join('')}`).join('')}</div>`; };
   const setOffset = v => { set.offset = Math.max(0, Math.min(60, Math.round(v * 100) / 100)); if (chart) set.offsets[chart.id] = set.offset;

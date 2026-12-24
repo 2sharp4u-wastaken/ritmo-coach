@@ -5,6 +5,29 @@ import * as store from './store.js';
 import { device } from './device.js';
 export { device };
 
+// ---------- Bluetooth ----------
+// Bluetooth speakers and headphones play the sound a fifth of a second late or more, so a drummer who plays with what
+// they hear looks late. The browser rarely says so outright: a big output delay (Chrome) or a device name gives it away.
+export const BT_SHORT = 'רמקול או אוזניות בלוטות׳ משמיעים את הצליל באיחור. עדיף אוזניות עם חוט או הרמקול של המכשיר.';
+export const BT_TIP = 'רמקול או אוזניות בלוטות׳ משמיעים את הצליל באיחור, ואז נראה שהמתופף מאחר. עדיף אוזניות עם חוט או הרמקול של המכשיר. אם אין ברירה, כיילו מחדש מאזור ההורים כשהבלוטות׳ מחובר.';
+const BT_NAME = /bluetooth|airpods|buds|hands-free|\bbt\b/i;
+export async function btSuspect() {
+  const out = audio.ctx ? (audio.ctx.outputLatency || 0) : 0;
+  if (out > 0.1) return true;
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    return devs.some(d => d.deviceId === 'default' && BT_NAME.test(d.label || ''));
+  } catch { return false; }
+}
+// a short line where it matters; it turns into a clear warning when Bluetooth seems to be in use
+export const btSlotHTML = () => `<div id="btSlot"><p class="muted small">🎧 ${BT_SHORT}</p></div>`;
+export async function fillBtSlot() {
+  if (!await btSuspect()) return false;
+  const el = document.getElementById('btSlot');
+  if (el) el.innerHTML = `<div class="notice small"><b>נראה שהצליל יוצא דרך בלוטות׳.</b> ${BT_TIP}</div>`;
+  return true;
+}
+
 const med = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
 const DENIED = {
@@ -106,8 +129,10 @@ export async function calibrationFlow(p, { fromParents = false } = {}) {
   shell(`<p>${drums ? 'הניחו את הטלפון או המחשב שניים-שלושה מטרים מהתופים, מול הסנר ולא צמוד למצילות. מכשיר צמוד לתופים שומע מכות חזקות מדי ומתבלבל.' : `הניחו את הטלפון או המחשב על השולחן, בערך מטר מה${name}, במקום שקט.`}</p>
     ${drums && !p.settings.headphones ? '<p class="small notice">תופים אמיתיים חזקים מהטיק-טק. עם אוזניות (עם חוט) הילד ישמע את הטיק, והמיקרופון לא ישמע אותו.</p>' : ''}
     <p class="muted small">${p.settings.headphones ? 'אוזניות מחוברות: נכייל עם תיפוף יחד עם הטיק.' : 'בלי אוזניות: הרמקול צריך להיות פתוח בעוצמה בינונית.'}</p>
+    ${btSlotHTML()}
     <div class="row"><button class="btn primary" id="go">מתחילים</button><button class="btn quiet" id="skip">דילוג על הכיול</button></div>
     <p class="muted small">אפשר לדלג ולכייל מאוחר יותר מאזור ההורים. בלי כיול הבדיקה פחות מדויקת.</p>`);
+  fillBtSlot();
   say(`עכשיו אני לומד איך נשמע${drums ? 'ים התופים' : ` ה${name}`} שלך. זה לוקח דקה.`);
   if (await new Promise(r => { $('#go').onclick = () => r(false); $('#skip').onclick = () => r(true); })) return skipCalibration(p);
   const mic = await ensureMic(p);
@@ -175,6 +200,7 @@ export async function calibrationFlow(p, { fromParents = false } = {}) {
   mood('cheer');
   $('#calBody').innerHTML = `<h3>הכיול הושלם ✓</h3>
     ${quiet ? '<div class="notice">המכות נשמעות חלש יחסית לרעש בחדר. מקום שקט יותר או מכשיר קרוב יותר ישפרו את הבדיקה.</div>' : ''}
+    ${latency > 0.15 ? `<div class="notice">העיכוב שנמדד גבוה. כך זה נראה כשהצליל יוצא דרך רמקול או אוזניות בלוטות׳. ${BT_TIP}</div>` : ''}
     ${bleed > threshold * 2.5 ? '<div class="notice">המיקרופון שומע את הטיק-טק חזק. מומלץ אוזניות, או להנמיך את עוצמת הרמקול.</div>' : ''}
     <p class="muted small tnum">עיכוב נמדד: ${Math.round(latency * 1000)} מ"ש (${method === 'loopback' ? 'אוטומטי' : method === 'tap' ? 'לפי תיפוף' : 'ערך ברירת מחדל'})</p>
     <button class="btn primary" id="done">${fromParents ? 'חזרה' : 'המשך'}</button>`;

@@ -5,7 +5,7 @@ import { audio } from './audio.js';
 import { Grader, TIPS } from './grader.js';
 import * as store from './store.js';
 import { render, coachHTML, say, mood, $, $$, esc, confetti, keepAwake, starsHTML, stopSpeaking, toast } from './ui.js';
-import { calibrationFlow, ensureMic, applyCalib, micErrorHTML } from './calib.js';
+import { calibrationFlow, ensureMic, applyCalib, micErrorHTML, btSlotHTML, fillBtSlot } from './calib.js';
 import { STYLE_BY_ID, Player } from './backing.js';
 import { SONGS, SONG_BY_ID, songBars, rowList, songRound } from './songs.js';
 import { songEditor, exportSongs, importSongs, ownFile } from './songedit.js';
@@ -83,6 +83,7 @@ function songScreen(p, song, onExit, result = null) {
       <div class="lane" id="lane" dir="ltr"><div class="laneIn" id="laneIn" style="width:${bars.length * BAR_W + 40}px">${laneHTML(bars)}<div class="lhead" id="lhead"></div></div></div>
       <div class="bigcount tnum" id="bigcount" aria-hidden="true"></div>
       ${mic ? '<p class="small notice">בלי אוזניות המיקרופון שומע גם את הלהקה. עם אוזניות או עם תופים חשמליים הבדיקה מדויקת יותר.</p>' : ''}
+      ${btSlotHTML()}
     </div>
     ${result ? resultHTML(result) : ''}
     <div class="card col" id="opts">
@@ -96,6 +97,7 @@ function songScreen(p, song, onExit, result = null) {
     <div class="row" style="justify-content:center" id="ctl"><button class="btn" id="listen">🔊 להקשיב</button><button class="btn primary huge" id="play">${result ? 'עוד פעם' : 'לנגן!'}</button></div>`);
   if (result) requestAnimationFrame(() => { const f = $('#ringFg'); if (f) f.style.strokeDashoffset = 2 * Math.PI * 52 * (1 - result.m.score / 100); });
   const [f0] = range(); placeHead(f0, 0);
+  fillBtSlot();
   if (result && result.m.marks) result.m.marks.forEach(x => markCell(x, x.j));
   const refresh = () => { stop(); songScreen(p, song, onExit, result); };
   $$('[data-sec]').forEach(b => b.onclick = () => { set.sec = +b.dataset.sec; store.save(); refresh(); });
