@@ -412,6 +412,7 @@ body{background:radial-gradient(900px 500px at 100% -10%,rgba(46,102,245,.18) 0,
 body.lefty .ntn .stk.R{fill:#2350D8} body.lefty .ntn .stk.L{fill:#E2560B}
 .ntn .cnt{fill:#7B87A3} .ntn .cnt.beat{fill:#15203D}
 .ntn .hd.gr{fill:#15203D} .ntn .stem.gr{stroke:#15203D;stroke-width:1}
+.ntn .hd.open{fill:none!important;stroke:#15203D;stroke-width:1.5} .ntn .nt.on .hd.open{stroke:#FFC433}
 .ntn .gstk{font:600 10px var(--f-display);text-anchor:end} .ntn .gstk.R{fill:#E2560B} .ntn .gstk.L{fill:#2350D8}
 body.lefty .ntn .gstk.R{fill:#2350D8} body.lefty .ntn .gstk.L{fill:#E2560B}
 .ntn .tup{fill:#15203D;font:italic 600 11px var(--f-display);text-anchor:middle}
@@ -501,6 +502,8 @@ p.err{color:#FF8FA6}
 .g-linear{background:linear-gradient(135deg,#FF7324,#E5466B)}
 .g-pos16{background:linear-gradient(135deg,#3B6CF6,#1FB57A)}
 .bgrid.s16{grid-template-columns:auto repeat(16,1fr);gap:2px}
+.bgrid i.x.hat.open::after{content:"○"} .bgrid i.x.hat.open{background:rgba(255,196,51,.45)}
+.g-adv{background:linear-gradient(135deg,#0E8FA8,#2DBE7E)}
 .bgrid.s16.mini{grid-template-columns:repeat(16,1fr);gap:1px}
 .bgrid.s16 i{height:26px;border-radius:5px;font-size:11px}
 .bgrid.s16 b{font-size:12px}

@@ -1,14 +1,14 @@
 // Notation tests: one bar per skill, counting words, beams, accents.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SKILLS, SKILL_BY_ID } from '../js/curriculum.js';
+import { SKILLS, SKILL_BY_ID, parsePattern } from '../js/curriculum.js';
 import { notationSVG, skillBar, countOf } from '../js/notation.js';
 
 const count = (s, re) => (s.match(re) || []).length;
 
 test('every skill fills one 4/4 bar with whole pattern cycles', () => {
   for (const s of SKILLS) {
-    const bar = skillBar(s), cyc = s.pattern.replace(/>/g, '').length;
+    const bar = skillBar(s), cyc = parsePattern(s.pattern).length;
     assert.equal(bar.slots.length, 4 * s.sub, s.id);
     assert.equal(bar.slots.length % cyc, 0, `${s.id}: bar is not whole cycles`);
   }

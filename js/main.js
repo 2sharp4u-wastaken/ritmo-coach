@@ -6,7 +6,7 @@ import { watchForUpdates, APP_VERSION } from './version.js';
 import { seedDemo } from './demo.js';
 
 // test hook (only with ?test in the URL)
-if (new URLSearchParams(location.search).has('test')) window.__ritmo = { audio };
+if (new URLSearchParams(location.search).has('test')) window.__ritmo = { audio, store };
 
 { const b = document.getElementById('testBadge'); if (b) b.textContent = `גרסת בדיקה · ${APP_VERSION}`; }
 store.load();

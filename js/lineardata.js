@@ -137,3 +137,70 @@ export const GROOVE16_GAME = {
   },
   cyc: item => item.slots.map((s, k) => s && { col: k, hand: s.hand === 'K' ? 'L' : s.hand, acc: false }).filter(Boolean),
 };
+
+
+// ---------- more grooves and fills ----------
+// Disco with the hi-hat opening on the "+", hi-hat openings in a rock beat, three Mediterranean rhythms
+// played on the kit, and fills built on doubles and paradiddles around the toms.
+// A spec lists the 16 steps of each drum ('x' plays, 'o' on the hi-hat is an open hi-hat); stick gives the hands.
+const ADV_ROWS = [['hat', 'היי-האט'], ['crash', 'קראש'], ['snare', 'סנר'], ['tom1', 'טום 1'], ['tom2', 'טום 2'], ['tom3', 'פלור'], ['kick', 'בס']];
+const ADV = [
+  { short: 'דיסקו', hat: 'x-o-x-o-x-o-x-o-', snare: '----x-------x---', kick: 'x---x---x---x---',
+    how: 'הבס על כל טיק, הסנר על 2 ו-4, וההיי-האט נפתח על כל +. פותחים את הרגל השמאלית על ה-+ וסוגרים על הטיק.' },
+  { short: 'דיסקו בשש-עשרה', stick: 'RLRLRLRLRLRLRLRL', hat: 'xxox-xoxxxox-xox', snare: '----x-------x---', kick: 'x---x---x---x---',
+    how: 'שתי הידיים על ההיי-האט בשש-עשרה, וההיי-האט נפתח על כל +. ב-2 וב-4 יד ימין קופצת לסנר.' },
+  { short: 'פתיחה בסוף התיבה', hat: 'x-x-x-x-x-x-x-o-', snare: '----x-------x---', kick: 'x-------x-x-----',
+    how: 'מקצב רוק רגיל, וההיי-האט נפתח רק על ה-+ של 4. סוגרים אותו בדיוק על 1 של התיבה הבאה.' },
+  { short: 'פתיחה על 2+ ו-4+', hat: 'x-x-x-o-x-x-x-o-', snare: '----x-------x---', kick: 'x-------x-------',
+    how: 'ההיי-האט נפתח פעמיים בתיבה: אחרי הסנר של 2 ואחרי הסנר של 4.' },
+  { short: 'מקסום', hat: 'x-x-x-x-x-x-x-x-', snare: '--x---x-----x---', kick: 'x-------x-------',
+    how: 'קצב עתיק מהמזרח התיכון: דוּם תֶּק, תֶּק דוּם, תֶּק. הבס הוא הדוּם, הסנר הוא התֶּק, והיד הימנית שומרת שמיניות.' },
+  { short: 'בלדי', hat: 'x-x-x-x-x-x-x-x-', snare: '------x-----x---', kick: 'x-x-----x-------',
+    how: 'קרוב למקסום, אבל מתחיל בשני דוּם: דוּם דוּם, תֶּק דוּם, תֶּק. הבס ממש קופץ בהתחלה.' },
+  { short: 'שלוש-שלוש-שתיים', hat: 'x-x-x-x-x-x-x-x-', snare: '---x--x----x--x-', kick: 'x-------x-------',
+    how: 'שלוש, שלוש, שתיים: הבס על 1 ועל 3, והסנר אחרי שלוש שש-עשרה ועוד שלוש. מקצב של ים ושל ריקוד.' },
+  { short: 'פיל זוגות', stick: 'RRLLRRLLRRLLRRLL', snare: 'xxxx------------', tom1: '----xxxx--------', tom2: '--------xxxx----', tom3: '------------xxxx',
+    how: 'זוגות בשש-עשרה, וכל טיק תוף אחר: סנר, טום 1, טום 2 ופלור. הזוגות שווים, בלי לרוץ.' },
+  { short: 'זוגות ובס', stick: 'RRLLRRLLRRLLRRLL', snare: 'xxxx------------', tom1: '----xxxx--------', tom3: '--------xxxxxxxx', kick: 'x---x---x---x---',
+    how: 'אותם זוגות, והבס מנגן על כל טיק ביחד עם יד ימין.' },
+  { short: 'פיל פרדידל', stick: 'RLRRLRLLRLRRLRLL', tom1: 'x-xx-x--x-xx-x--', snare: '-x--x-xx-x--x-xx',
+    how: 'פרדידל בשש-עשרה: כל ה-R על טום 1, וכל ה-L על הסנר.' },
+  { short: 'פרדידל סביב הטומים', stick: 'RLRRLRLLRLRRLRLL', tom1: 'x-xx------------', tom2: '-----x----------', tom3: '--------x-xx-x--', snare: '-x--x-xx-x--x-xx',
+    how: 'אותו פרדידל, והיד הימנית יורדת בטומים: טום 1, טום 2 ואז הפלור. היד השמאלית נשארת על הסנר.' },
+  { short: 'פרדידל עם בס', stick: 'RLRKLRLKRLRKLRLK', tom1: 'x-x--x--x-x--x--', snare: '-x--x-x--x--x-x-', kick: '---x---x---x---x',
+    how: 'פרדידל שבו הזוג הוחלף בבס: R L R K, L R L K. אף פעם לא שני תופים ביחד.' },
+  { short: 'פיל וקראש', stick: 'R---RRLLRRLLRRLL', crash: 'x---------------', kick: 'x---------------', snare: '----xxxx--------', tom1: '--------xxxx----', tom3: '------------xxxx',
+    how: 'קראש ובס על 1, ואז זוגות על הסנר, טום 1 והפלור. בסוף הפיל חוזרים לקראש.' },
+];
+export const ADVANCED = ADV.map((d, i) => {
+  const rows = ADV_ROWS.filter(([cls]) => d[cls]).map(([cls, name]) => ({ cls, name,
+    on: [...d[cls]].map((c, k) => (c === 'x' || c === 'o' ? k : -1)).filter(k => k >= 0),
+    ...(cls === 'hat' && d.hat.includes('o') ? { open: [...d.hat].map((c, k) => (c === 'o' ? k : -1)).filter(k => k >= 0) } : {}) }));
+  const slots = Array.from({ length: STEPS }, (_, k) => {
+    const on = rows.filter(r => r.on.includes(k)); if (!on.length) return null;
+    const drums = on.map(r => (r.open && r.open.includes(k) ? 'ohat' : r.cls));
+    const st = d.stick && d.stick[k] !== '-' ? d.stick[k] : null;
+    const hand = st || (on.every(r => r.cls === 'kick') ? 'K' : (on.length === 1 && on[0].cls === 'snare' && k % 2 ? 'L' : 'R'));
+    return { hand, drums };
+  });
+  return { id: 'adv_' + (i + 1), n: i + 1, short: d.short, title: `${d.stick ? 'פיל' : 'מקצב'} ${i + 1}: ${d.short}`, how: d.how, rows, slots };
+});
+export const ADVANCED_BY_ID = Object.fromEntries(ADVANCED.map(x => [x.id, x]));
+export const ADVANCED_GAME = {
+  key: 'adv', kind: 'adv', items: ADVANCED, title: '🌊 מקצבים ופילים', word: 'תרגיל', backLabel: 'כל המקצבים והפילים',
+  steps: STEPS, START: 54, TARGET: 92, FLOOR: 40, counts: COUNTS16, sayCount: true, dyn: 'none',
+  notation: item => ({ sub: 4, slots: item.slots.map(s => s && { hand: s.hand, drums: s.drums }) }),
+  intro: 'דיסקו עם היי-האט שנפתח, פתיחות של היי-האט, שלושה קצבים מהים התיכון, ופילים של זוגות ופרדידלים סביב הטומים. ○ = היי-האט פתוח. בתופים חשמליים אני בודק כל תוף לחוד.',
+  menuLine: (rec, played) => rec ? (played ? `ממשיכים עם ${rec.title}?` : `בוא ננסה מקצבים ופילים חדשים! מתחילים מ${rec.title}.`) : 'הכל עם כוכבים! נסה להגיע לשלושה כוכבים בכולם.',
+  hint: 'ספרו בקול 1 e + a. ✕ = היי-האט, ○ = היי-האט פתוח, ● = תופים.',
+  firstSay: 'קודם תקשיב, ואז תנגן איתי.',
+  praise3: 'וואו! זה נשמע כמו להקה אמיתית!',
+  tips: {
+    kit_hat: 'ההיי-האט לא שווה. תנגן רק את ההיי-האט כמה פעמים, עם הפתיחות, ואז תוסיף את השאר.',
+    kit_kick: 'הבס לא נופל בזמן. תנגן רק את הבס עם הספירה בקול, ואז תוסיף את הידיים.',
+    kit_snare: 'הסנר לא בדיוק במקום. תספור בקול ותאט קצת.',
+    extra: 'שמעתי מכות עודפות. כשהבס והיד נוחתים ביחד, שינחתו באותו רגע.',
+    unsteady: 'המרווחים זזים. בפילים, הזוגות צריכים להיות שווים בדיוק כמו המכות הבודדות.',
+  },
+  cyc: item => item.slots.map((s, k) => s && { col: k, hand: s.hand === 'K' ? 'L' : s.hand, acc: false }).filter(Boolean),
+};

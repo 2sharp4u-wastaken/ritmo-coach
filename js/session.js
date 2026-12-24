@@ -221,9 +221,12 @@ document.addEventListener('click', e => {
 });
 function stickingHTML(sk) {
   const cyc = parsePattern(sk.pattern);
-  const reps = cyc.length === 1 ? 4 : cyc.length === 2 ? 4 : cyc.length === 4 ? 2 : 1;
+  // triplets and sextuplets are grouped by the beat, and shown until the leading hand comes back
+  const tup = sk.sub === 3 || sk.sub === 6, grp = tup ? sk.sub : 4;
+  let reps = cyc.length === 1 ? 4 : cyc.length === 2 ? 4 : cyc.length === 4 ? 2 : 1;
+  if (tup) { reps = 1; while ((reps * cyc.length) % grp || reps * cyc.length < 2 * grp) reps++; }
   let html = '', k = 0;
-  for (let r = 0; r < reps; r++) cyc.forEach((c, i) => { if ((k % 4 === 0) && k) html += '<span class="sp"></span>'; html += c.rest ? `<b class="rest" data-k="${k}">·</b>` : `<b class="${c.hand} ${c.acc ? 'acc' : ''}" data-k="${k}">${c.graceN ? `<small>${c.grace.repeat(c.graceN)}</small>` : ''}${c.hand}</b>`; k++; });
+  for (let r = 0; r < reps; r++) cyc.forEach((c, i) => { if ((k % grp === 0) && k) html += '<span class="sp"></span>'; html += c.rest ? `<b class="rest" data-k="${k}">·</b>` : `<b class="${c.hand} ${c.acc ? 'acc' : ''}" data-k="${k}">${c.graceN ? `<small>${c.grace.repeat(c.graceN)}</small>` : ''}${c.hand}</b>`; k++; });
   return html;
 }
 

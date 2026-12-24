@@ -5,7 +5,7 @@
 import { parsePattern } from './curriculum.js';
 
 const TOP = 20, GAP = 8;                      // staff lines at y = 20, 28, 36, 44, 52
-const Y = { hat: TOP - GAP / 2, snare: TOP + GAP * 1.5, tom: TOP + GAP / 2, tom1: TOP + GAP / 2, tom2: TOP + GAP, tom3: TOP + GAP * 2.5, kick: TOP + GAP * 3.5 };
+const Y = { hat: TOP - GAP / 2, snare: TOP + GAP * 1.5, ohat: TOP - GAP / 2, crash: TOP - GAP, tom: TOP + GAP / 2, tom1: TOP + GAP / 2, tom2: TOP + GAP, tom3: TOP + GAP * 2.5, kick: TOP + GAP * 3.5 };
 const BEAT = 80, LEFT = 58, RIGHT = 16, STEM = 26;
 
 // what is said on each note of a beat, by notes per beat
@@ -47,7 +47,9 @@ export function notationSVG(bar, { showCount = true, showSticking = true } = {})
       const ys = s.drums.map(d => Y[d] ?? Y.snare), top = Math.min(...ys) - STEM;
       s.drums.forEach(d => {
         const y = Y[d] ?? Y.snare;
-        if (d === 'hat') g.push(`<path class="hd x" d="M${x - 4} ${y - 4} l8 8 M${x + 4} ${y - 4} l-8 8"/>`);
+        if (d === 'hat' || d === 'ohat' || d === 'crash') g.push(`<path class="hd x" d="M${x - 4} ${y - 4} l8 8 M${x + 4} ${y - 4} l-8 8"/>`);
+        if (d === 'ohat') g.push(`<circle class="hd open" cx="${x}" cy="${y - 11}" r="3" fill="none"/>`);
+        if (d === 'crash') g.push(`<line class="ink" x1="${x - 7}" x2="${x + 7}" y1="${y}" y2="${y}" stroke-width="1.2"/>`);
         else g.push(`<ellipse class="hd" cx="${x}" cy="${y}" rx="5.2" ry="3.9" transform="rotate(-20 ${x} ${y})"/>`);
       });
       // ledger line for a hi-hat above the staff is not needed (it sits in the space above the top line)

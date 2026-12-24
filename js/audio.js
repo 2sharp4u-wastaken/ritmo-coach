@@ -141,7 +141,7 @@ class Engine {
     this.scheduled.push(s);
   }
   // Synth drum kit for the groove games: 'hat' (closed cymbal), 'snare', 'kick', 'tom1'..'tom3' (high to low),
-  // 'pedal' (hi-hat closed by the foot), 'ride', 'crash'.
+  // 'pedal' (hi-hat closed by the foot), 'ride', 'crash', 'ohat' (an open hi-hat).
   drum(t, kind, vol = 1, dest = this.master) {
     const c = this.ctx;
     const TOM = { tom1: [230, 150], tom2: [170, 110], tom3: [120, 75] }[kind];
@@ -162,7 +162,7 @@ class Engine {
     if (!this.noise) { const len = c.sampleRate * 0.3, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; this.noise = b; }
     // noise voices: [filter type, frequency, loudness, length]
     const [ft, fq, lv, dur] = {
-      hat: ['highpass', 7000, 0.3, 0.05], pedal: ['highpass', 5000, 0.22, 0.035], ride: ['highpass', 5200, 0.22, 0.35],
+      hat: ['highpass', 7000, 0.3, 0.05], ohat: ['highpass', 6000, 0.28, 0.32], pedal: ['highpass', 5000, 0.22, 0.035], ride: ['highpass', 5200, 0.22, 0.35],
       crash: ['highpass', 3500, 0.35, 0.9], stick: ['bandpass', 2500, 0.5, 0.03],
     }[kind] || ['bandpass', 1800, 0.7, 0.18];
     const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();

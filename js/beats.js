@@ -52,13 +52,15 @@ export const gameStars = (G, p) => G.items.reduce((a, b) => a + gameState(G, p, 
 const nextItem = (G, p) => G.items.find(b => gameState(G, p, b.id).stars < 2) || null;
 // grid steps per bar: 8 (8th notes) unless the game says 16
 const N = G => G.steps || 8;
+// a hi-hat row can open on some steps
+const soundOf = (r, s) => (r.open && r.open.includes(s) ? 'ohat' : r.cls);
 
 function gridHTML(G, item, mini = false) {
   const steps = Array.from({ length: N(G) }, (_, k) => k);
-  const cells = (cls, on) => steps.map(k => `<i class="${cls} ${on.includes(k) ? 'x' : ''}" data-col="${k}"></i>`).join('');
+  const cells = (cls, on, open = []) => steps.map(k => `<i class="${cls} ${on.includes(k) ? 'x' : ''}${open.includes(k) ? ' open' : ''}" data-col="${k}"></i>`).join('');
   return `<div class="bgrid${mini ? ' mini' : ''}${N(G) === 16 ? ' s16' : ''}" dir="ltr">
     ${mini ? '' : `<span></span>${G.counts.map((c, k) => `<b data-col="${k}">${c}</b>`).join('')}`}
-    ${item.rows.map(r => `${mini ? '' : `<span>${r.name}</span>`}${cells(r.cls, r.on)}`).join('')}
+    ${item.rows.map(r => `${mini ? '' : `<span>${r.name}</span>`}${cells(r.cls, r.on, r.open)}`).join('')}
     ${mini ? '' : `<span></span>${steps.map(k => `<i class="res" data-res="${k}"></i>`).join('')}`}
   </div>`;
 }
@@ -170,7 +172,7 @@ function loopTo(G, item, bpm) {
     for (; L.t0 + L.next * L.iv < audio.now() + 0.5; L.next++) {
       const t = L.t0 + L.next * L.iv, s = L.next % N(L.G);
       if (s % (N(L.G) / 4) === 0) audio.click(t, s === 0);
-      L.item.rows.forEach(r => { if (r.on.includes(s)) audio.drum(t, r.cls); });
+      L.item.rows.forEach(r => { if (r.on.includes(s)) audio.drum(t, soundOf(r, s)); });
     }
   };
   const draw = () => {
@@ -216,7 +218,7 @@ function playTake(G, p, item, bpm, { bars = BARS }) {
     // only the metronome while grading, unless headphones keep the kit out of the mic
     clicks.forEach(k => audio.click(k.t, k.strong));
     const kit = p.settings.surface === 'kit' && audio.input === 'midi';
-    if (p.settings.headphones && !kit) for (let s = 0; s < bars * n; s++) item.rows.forEach(r => { if (r.on.includes(s % n)) audio.drum(t0 + s * iv, r.cls, 0.6); });
+    if (p.settings.headphones && !kit) for (let s = 0; s < bars * n; s++) item.rows.forEach(r => { if (r.on.includes(s % n)) audio.drum(t0 + s * iv, soundOf(r, s % n), 0.6); });
     if (window.__ritmo && window.__ritmo.onRound) window.__ritmo.onRound(round);
     document.body.dataset.awake = '1'; keepAwake(true);
     const opts = { latency: c.latency, bleed: p.settings.headphones ? 0 : c.bleed, hitLevel: c.hitLevel || 0 };

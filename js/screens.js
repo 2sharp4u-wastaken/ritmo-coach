@@ -21,7 +21,7 @@ import { stylesMenu } from './styles.js';
 import { songsMenu, songStars, allSongs } from './songplay.js';
 import { SONG_BY_ID } from './songs.js';
 import { STYLES } from './backing.js';
-import { LINEAR, LINEAR_BY_ID, POSITIONS, POSITION_BY_ID, LINEAR_GAME, POSITION_GAME, linearMenu, linearStars, positionsMenu, positionStars, GROOVES16, GROOVE16_BY_ID, GROOVE16_GAME, grooves16Menu, groove16Stars } from './linear.js';
+import { LINEAR, LINEAR_BY_ID, POSITIONS, POSITION_BY_ID, LINEAR_GAME, POSITION_GAME, linearMenu, linearStars, positionsMenu, positionStars, GROOVES16, GROOVE16_BY_ID, GROOVE16_GAME, grooves16Menu, groove16Stars, ADVANCED, ADVANCED_BY_ID, ADVANCED_GAME, advancedMenu, advancedStars } from './linear.js';
 import { readMenu, readStars } from './reading.js';
 import { LESSONS as READ_LESSONS, LESSON_BY_ID as READ_BY_ID } from './readcourse.js';
 import { RUDIMENTS, RUD_BY_ID } from './rudlib.js';
@@ -189,7 +189,7 @@ function choose(title, opts, line, nomirror = false) {
 
 // ---------- links into a game ----------
 // #go=<game>/<item>, e.g. #go=fills/fill3: the practice notebook's QR codes open that exercise after the drummer is picked.
-const LINK_GAMES = { beats: ROCK, limbs: LIMB_GAME, fills: FILL_GAME, feet: FOOT_GAME, linear: LINEAR_GAME, pos16: POSITION_GAME, g16: GROOVE16_GAME };
+const LINK_GAMES = { beats: ROCK, limbs: LIMB_GAME, fills: FILL_GAME, feet: FOOT_GAME, linear: LINEAR_GAME, pos16: POSITION_GAME, g16: GROOVE16_GAME, adv: ADVANCED_GAME };
 function takeLink() {
   const m = location.hash.match(/^#go=(\w+)\/(\w+)$/); if (!m) return null;
   window.history.replaceState(null, '', location.pathname + location.search); // window.: this module has its own history()
@@ -219,6 +219,7 @@ export function home() {
     ['fills', '🥁', 'פילים', `${FILLS.length} פילים`, fillStars(p), FILLS.length * 3, 'g-fills'],
     ['linear', '⚡', 'פילים לינאריים', `${LINEAR.length} פילים`, linearStars(p), LINEAR.length * 3, 'g-linear'],
     ['g16', '🎚️', 'מקצבי שש-עשרה', `${GROOVES16.length} מקצבים`, groove16Stars(p), GROOVES16.length * 3, 'g-g16'],
+    ['adv', '🌊', 'מקצבים ופילים', `${ADVANCED.length} תרגילים`, advancedStars(p), ADVANCED.length * 3, 'g-adv'],
     ['pos16', '🔢', 'שש-עשרה בפעמה', `${POSITIONS.length} תבניות`, positionStars(p), POSITIONS.length * 3, 'g-pos16'],
     // the hi-hat pedal is heard only through an electronic kit
     ...(p.settings.surface === 'kit' ? [['feet', '👟', 'רגליים', `${FEET.length} תרגילים`, feetStars(p), FEET.length * 3, 'g-feet']] : []),
@@ -312,6 +313,7 @@ export function home() {
   $('#linear').onclick = async () => { await audio.init(); linearMenu(p, home); };
   $('#pos16').onclick = async () => { await audio.init(); positionsMenu(p, home); };
   $('#g16').onclick = async () => { await audio.init(); grooves16Menu(p, home); };
+  $('#adv').onclick = async () => { await audio.init(); advancedMenu(p, home); };
   $('#read').onclick = async () => { await audio.init(); readMenu(p, home); };
   $('#parents').onclick = () => parentGate();
   if ($('#openOk')) $('#openOk').onclick = () => { p.settings.openInfo = true; store.save(); $('#openInfo').hidden = true; };
@@ -383,7 +385,7 @@ function familyHTML(cur) {
 
 // ---------- weekly summary ----------
 let weekOff = 0;
-const GROUP_HE = { coach: '🥁 אימון המאמן', rudiments: '🎯 רודימנטים', songs: '🎼 שירים', linear: '⚡ פילים לינאריים', pos16: '🔢 שש-עשרה בפעמה', g16: '🎚️ מקצבי שש-עשרה', reading: '📖 קריאת תווים', beats: '🎸 מקצבי רוק', limbs: '🦶 יד ורגל', fills: '🥁 פילים', feet: '👟 רגליים', recorder: '🎵 חלילית' };
+const GROUP_HE = { coach: '🥁 אימון המאמן', rudiments: '🎯 רודימנטים', songs: '🎼 שירים', linear: '⚡ פילים לינאריים', pos16: '🔢 שש-עשרה בפעמה', g16: '🎚️ מקצבי שש-עשרה', adv: '🌊 מקצבים ופילים', reading: '📖 קריאת תווים', beats: '🎸 מקצבי רוק', limbs: '🦶 יד ורגל', fills: '🥁 פילים', feet: '👟 רגליים', recorder: '🎵 חלילית' };
 const shortDate = d => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
 const mins = sec => Math.round(sec / 60);
 function week(p, el) {
@@ -482,10 +484,10 @@ function skills(p, el) {
 function history(p, el) {
   const ss = [...p.sessions].reverse().slice(0, 40);
   el.innerHTML = `<div class="card scroll"><table class="tbl"><thead><tr><th>תאריך</th><th>דקות</th><th>סיבובים</th><th>הכי טוב</th><th>נקודות</th><th>אירועים</th></tr></thead><tbody>
-    ${ss.length ? ss.map(s => `<tr><td>${new Date(s.ts).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ${new Date(s.ts).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</td><td class="tnum">${Math.round(s.dur / 60)}</td><td class="tnum">${s.rounds}</td><td class="tnum">${s.best}</td><td class="tnum">${s.xp}</td><td>${(s.events || []).map(e => `${e.pass ? '🏅' : '✗'} ${esc(SKILL_BY_ID[e.skill]?.title || '')}`).join(', ')}${s.beats ? '🎸 מקצבי רוק' : ''}${s.limbs ? '🦶 יד ורגל' : ''}${s.fills ? '🥁 פילים' : ''}${s.feet ? '👟 רגל שמאל' : ''}${s.recorder ? '🎵 חלילית' : ''}${s.rud ? '🎯 רודימנטים' : ''}${s.songs ? '🎼 שירים' : ''}${s.linear ? '⚡ פילים לינאריים' : ''}${s.pos16 ? '🔢 שש-עשרה' : ''}${s.g16 ? '🎚️ מקצבי שש-עשרה' : ''}${s.read ? '📖 קריאת תווים' : ''}${s.early ? ' (הופסק)' : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">עוד אין אימונים.</td></tr>'}
+    ${ss.length ? ss.map(s => `<tr><td>${new Date(s.ts).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ${new Date(s.ts).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</td><td class="tnum">${Math.round(s.dur / 60)}</td><td class="tnum">${s.rounds}</td><td class="tnum">${s.best}</td><td class="tnum">${s.xp}</td><td>${(s.events || []).map(e => `${e.pass ? '🏅' : '✗'} ${esc(SKILL_BY_ID[e.skill]?.title || '')}`).join(', ')}${s.beats ? '🎸 מקצבי רוק' : ''}${s.limbs ? '🦶 יד ורגל' : ''}${s.fills ? '🥁 פילים' : ''}${s.feet ? '👟 רגל שמאל' : ''}${s.recorder ? '🎵 חלילית' : ''}${s.rud ? '🎯 רודימנטים' : ''}${s.songs ? '🎼 שירים' : ''}${s.linear ? '⚡ פילים לינאריים' : ''}${s.pos16 ? '🔢 שש-עשרה' : ''}${s.g16 ? '🎚️ מקצבי שש-עשרה' : ''}${s.adv ? '🌊 מקצבים ופילים' : ''}${s.read ? '📖 קריאת תווים' : ''}${s.early ? ' (הופסק)' : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">עוד אין אימונים.</td></tr>'}
     </tbody></table></div>
     <div class="card scroll"><h3 style="margin-bottom:8px">סיבובים אחרונים</h3><table class="tbl"><thead><tr><th>שלב</th><th>סוג</th><th>מהירות</th><th>ציון</th><th>סטייה ממוצעת</th><th>הערות</th></tr></thead><tbody>
-    ${[...p.rounds].reverse().slice(0, 40).map(r => `<tr><td>${esc((SKILL_BY_ID[r.skill] || BEAT_BY_ID[r.skill] || LIMB_BY_ID[r.skill] || FILL_BY_ID[r.skill] || FOOT_BY_ID[r.skill] || LEVEL_BY_ID[r.skill] || RUD_BY_ID[r.skill] || SONG_BY_ID[r.skill] || LINEAR_BY_ID[r.skill] || POSITION_BY_ID[r.skill] || GROOVE16_BY_ID[r.skill] || READ_BY_ID[r.skill])?.title || r.skill)}</td><td>${{ lesson: 'שיעור', test: 'מבחן', review: 'חזרה', warmup: 'חימום', remedial: 'ממוקד', challenge: 'אתגר', practice: 'תרגול חופשי', beat: 'מקצב', limb: 'יד ורגל', fill: 'פיל', foot: 'רגליים', recorder: 'חלילית', rud: 'רודימנט', song: 'שיר', readtest: 'מבחן קריאה', linear: 'פיל לינארי', pos16: 'שש-עשרה', g16: 'מקצב שש-עשרה', read: 'קריאה' }[r.kind] || ''}</td><td class="tnum">${r.bpm ?? ''}</td><td class="tnum"><b>${r.score}</b></td><td class="tnum" dir="ltr">${r.meanOff != null ? (r.meanOff > 0 ? '+' : '') + Math.round(r.meanOff * 1000) + 'ms' : ''}</td><td class="small">${(r.weak || []).map(w => WEAK_TXT[w]).join(' · ')}</td></tr>`).join('')}
+    ${[...p.rounds].reverse().slice(0, 40).map(r => `<tr><td>${esc((SKILL_BY_ID[r.skill] || BEAT_BY_ID[r.skill] || LIMB_BY_ID[r.skill] || FILL_BY_ID[r.skill] || FOOT_BY_ID[r.skill] || LEVEL_BY_ID[r.skill] || RUD_BY_ID[r.skill] || SONG_BY_ID[r.skill] || LINEAR_BY_ID[r.skill] || POSITION_BY_ID[r.skill] || GROOVE16_BY_ID[r.skill] || ADVANCED_BY_ID[r.skill] || READ_BY_ID[r.skill])?.title || r.skill)}</td><td>${{ lesson: 'שיעור', test: 'מבחן', review: 'חזרה', warmup: 'חימום', remedial: 'ממוקד', challenge: 'אתגר', practice: 'תרגול חופשי', beat: 'מקצב', limb: 'יד ורגל', fill: 'פיל', foot: 'רגליים', recorder: 'חלילית', rud: 'רודימנט', song: 'שיר', readtest: 'מבחן קריאה', linear: 'פיל לינארי', pos16: 'שש-עשרה', g16: 'מקצב שש-עשרה', adv: 'מקצב או פיל', read: 'קריאה' }[r.kind] || ''}</td><td class="tnum">${r.bpm ?? ''}</td><td class="tnum"><b>${r.score}</b></td><td class="tnum" dir="ltr">${r.meanOff != null ? (r.meanOff > 0 ? '+' : '') + Math.round(r.meanOff * 1000) + 'ms' : ''}</td><td class="small">${(r.weak || []).map(w => WEAK_TXT[w]).join(' · ')}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
 

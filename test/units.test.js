@@ -13,9 +13,9 @@ test('patterns: rests and grace notes', () => {
 
 test('every unit has a belt, the new belts follow black', () => {
   UNITS.forEach(u => assert.ok(BELTS[u.belt], u.id));
-  assert.deepEqual(UNITS.slice(5).map(u => u.belt), [6, 7, 8]);
+  assert.deepEqual(UNITS.slice(5).map(u => u.belt), [6, 7, 8, 9, 10, 11, 12]);
   ['s16', 's16e', 's16a', 's16d', 'accE', 'accAnd', 'accA', 'accMove', 'roll5', 'roll7', 'roll9'].forEach(id => assert.ok(SKILL_BY_ID[id], id));
-  assert.equal(SKILLS.length, 23);
+  assert.equal(SKILLS.length, 38);
 });
 
 test('a rest is counted but not played; the roll keeps its timing', () => {
