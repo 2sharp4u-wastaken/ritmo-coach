@@ -95,3 +95,45 @@ export const POSITION_GAME = {
   cyc: item => item.slots.map((s, k) => s && { col: k, hand: s.hand, acc: false }).filter(Boolean),
 };
 
+
+// ---------- 16th-note grooves ----------
+// First the hands play 16ths on the hi-hat (the snare takes 2 and 4), then the bass drum plays 16th-note spots.
+const X = s => [...s].map((c, k) => (c === 'x' ? k : -1)).filter(k => k >= 0);
+const G16 = [
+  ['היי-האט בשש-עשרה', 'xxxx-xxxxxxx-xxx', '----x-------x---', 'x-------x-------', 'שתי הידיים על ההיי-האט, ימין-שמאל, ארבע בכל טיק. ב-2 וב-4 יד ימין קופצת לסנר.'],
+  ['ועוד בס על 3+', 'xxxx-xxxxxxx-xxx', '----x-------x---', 'x-------x-x-----', 'אותן שש-עשרה בהיי-האט, והבס מוסיף מכה על ה-+ אחרי 3.'],
+  ['בס על 1 ועל a', 'xxxx-xxxxxxx-xxx', '----x-------x---', 'x--x----x-------', 'הבס על 1 ועל ה-a שאחריו, ממש לפני ה-2.'],
+  ['בס על 2a', 'xxxx-xxxxxxx-xxx', '----x-------x---', 'x------xx-------', 'הבס על 1, ואז על ה-a לפני 3 ועל 3. שתי מכות צמודות.'],
+  ['שמיניות ובס על a', 'x-x-x-x-x-x-x-x-', '----x-------x---', 'x--x----x--x----', 'עכשיו ההיי-האט בשמיניות, והבס עובד בשש-עשרה: 1, a, 3, a.'],
+  ['בס על 1 e', 'x-x-x-x-x-x-x-x-', '----x-------x---', 'xx------xx------', 'שתי מכות בס מהירות על 1 e ועל 3 e. רגל קלה וקופצת.'],
+  ['בס על + a', 'x-x-x-x-x-x-x-x-', '----x-------x---', 'x-----x-x--x----', 'הבס על 1, על ה-+ אחרי 2, על 3 ועל ה-a אחריו.'],
+  ['בס מתגלגל', 'x-x-x-x-x-x-x-x-', '----x-------x---', 'x-xx----x-xx----', 'הבס על 1, + ו-a, ושוב על 3, + ו-a. כמו גלגל.'],
+  ['הכל ביחד', 'xxxx-xxxxxxx-xxx', '----x-------x---', 'x--x--x-x--x----', 'שש-עשרה בהיי-האט ובס שמנגן 1, a, + ו-3, a. האתגר הכי גדול כאן.'],
+  ['סנר רפאים', 'x-x-x-x-x-x-x-x-', '----x--x-x--x---', 'x-------x-x-----', 'שתי מכות סנר קטנות ושקטות בין 2 ל-4, על ה-a ועל ה-e. אחרות חזקות, הן רכות.'],
+];
+export const GROOVES16 = G16.map(([short, hat, snare, kick, how], i) => {
+  const rows = [{ cls: 'hat', name: 'היי-האט', on: X(hat) }, { cls: 'snare', name: 'סנר', on: X(snare) }, { cls: 'kick', name: 'בס', on: X(kick) }];
+  const slots = Array.from({ length: STEPS }, (_, k) => {
+    const d = rows.filter(r => r.on.includes(k)); if (!d.length) return null;
+    return { hand: d.some(r => r.cls !== 'kick') ? (k % 2 ? 'L' : 'R') : 'K', drum: d.find(r => r.cls !== 'kick')?.cls || 'kick', drums: d.map(r => r.cls) };
+  });
+  return { id: 'g16_' + (i + 1), n: i + 1, short, title: `מקצב שש-עשרה ${i + 1}: ${short}`, how, rows, slots };
+});
+export const GROOVE16_BY_ID = Object.fromEntries(GROOVES16.map(x => [x.id, x]));
+export const GROOVE16_GAME = {
+  key: 'g16', kind: 'g16', items: GROOVES16, title: '🥁 מקצבי שש-עשרה', word: 'מקצב', backLabel: 'כל מקצבי השש-עשרה',
+  steps: STEPS, START: 54, TARGET: 92, FLOOR: 40, counts: COUNTS16, sayCount: true, dyn: 'none',
+  notation: item => ({ sub: 4, slots: item.slots.map(s => s && { hand: s.hand === 'K' ? 'K' : s.hand, drums: s.drums }) }),
+  intro: 'מקצבים עם שש-עשרה: קודם הידיים על ההיי-האט בשש-עשרה, ואחר כך הבס מנגן מקומות של שש-עשרה. סופרים "1 e + a". בתופים חשמליים אני בודק כל תוף לחוד.',
+  menuLine: (rec, played) => rec ? (played ? `ממשיכים עם מקצב ${rec.n}?` : `בוא ננגן מקצבי שש-עשרה! מתחילים ממקצב ${rec.n}.`) : 'כל המקצבים עם כוכבים! נסה להגיע לשלושה כוכבים בכולם.',
+  hint: 'ספרו בקול 1 e + a. ✕ = היי-האט, ● = סנר ובס.',
+  firstSay: 'קודם תקשיב, ואז תנגן איתי.',
+  praise3: 'וואו! מקצב של מתופף מקצועי!',
+  tips: {
+    kit_hat: 'ההיי-האט לא שווה. תנגן רק את השש-עשרה בהיי-האט כמה פעמים, ואז תוסיף את השאר.',
+    kit_kick: 'הבס לא נופל בזמן. תנגן רק את הבס עם הספירה בקול, ואז תוסיף את הידיים.',
+    kit_snare: 'הסנר לא בדיוק על 2 ו-4. היד צריכה לקפוץ מההיי-האט לסנר ולחזור מהר.',
+    extra: 'שמעתי מכות עודפות. כשהבס והיד נוחתים ביחד, שינחתו באותו רגע.',
+  },
+  cyc: item => item.slots.map((s, k) => s && { col: k, hand: s.hand === 'K' ? 'L' : s.hand, acc: false }).filter(Boolean),
+};

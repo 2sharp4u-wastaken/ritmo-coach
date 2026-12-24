@@ -138,7 +138,7 @@ async function runStep(S, step) {
     case 'challenge': {
       for (let r = 0; r < step.rounds; r++) {
         frame(S, readyCard(sk, step.bpm + r * 2, 'אתגר'));
-        await say(r === 0 ? `אתה כבר חגורה שחורה! אתגר: ${sk.title} מהר יותר מהיעד.` : 'עוד סיבוב אתגר!');
+        await say(r === 0 ? `סיימת את כל המסלול! אתגר: ${sk.title} מהר יותר מהיעד.` : 'עוד סיבוב אתגר!');
         const m = await playRoundFlow(S, sk, step.bpm + r * 2, { kind: 'challenge' });
         await feedback(S, m, sk, { kind: 'challenge' });
       }
@@ -223,7 +223,7 @@ function stickingHTML(sk) {
   const cyc = parsePattern(sk.pattern);
   const reps = cyc.length === 1 ? 4 : cyc.length === 2 ? 4 : cyc.length === 4 ? 2 : 1;
   let html = '', k = 0;
-  for (let r = 0; r < reps; r++) cyc.forEach((c, i) => { if ((k % 4 === 0) && k) html += '<span class="sp"></span>'; html += `<b class="${c.hand} ${c.acc ? 'acc' : ''}" data-k="${k}">${c.hand}</b>`; k++; });
+  for (let r = 0; r < reps; r++) cyc.forEach((c, i) => { if ((k % 4 === 0) && k) html += '<span class="sp"></span>'; html += c.rest ? `<b class="rest" data-k="${k}">·</b>` : `<b class="${c.hand} ${c.acc ? 'acc' : ''}" data-k="${k}">${c.graceN ? `<small>${c.grace.repeat(c.graceN)}</small>` : ''}${c.hand}</b>`; k++; });
   return html;
 }
 

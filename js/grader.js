@@ -11,7 +11,9 @@ export function buildRound(skill, bpm, beats, t0, countIn = 4) {
   const total = beats * skill.sub;
   for (let k = 0; k < total; k++) {
     const c = cyc[k % cyc.length];
-    notes.push({ k, t: t0 + k * iv, hand: c.hand, acc: c.acc, pos: k % cyc.length, match: null });
+    if (c.rest) continue; // a rest is counted, not played
+    // a flam or drag is heard from its first grace note, a little before the main stroke
+    notes.push({ k, t: t0 + k * iv - (c.graceN ? (c.graceN === 1 ? 0.025 : 0.045) : 0), hand: c.hand, acc: c.acc, pos: k % cyc.length, match: null });
   }
   return { notes, clicks, iv, beat, t0, end: t0 + total * iv, cycleLen: cyc.length, cyc };
 }

@@ -249,4 +249,4 @@ export async function keepAwake(on) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && wake === null && document.body.dataset.awake === '1') keepAwake(true); });
 
 export function starsHTML(n, max = 3) { return `<span class="stars">${Array.from({ length: max }, (_, i) => `<span class="${i < n ? 'on' : ''}">★</span>`).join('')}</span>`; }
-export function stickHTML(p) { let out = '', acc = false; for (const c of p) { if (c === '>') { acc = true; continue; } out += acc ? `<u style="text-decoration:none;font-weight:700">›${c}</u>` : c; acc = false; } return out; }
+export function stickHTML(p) { let out = '', acc = false; for (const c of p) { if (c === '>') { acc = true; continue; } out += c === '-' ? '·' : c === 'l' || c === 'r' ? `<small>${c.toUpperCase()}</small>` : acc ? `<u style="text-decoration:none;font-weight:700">›${c}</u>` : c; acc = false; } return out; }

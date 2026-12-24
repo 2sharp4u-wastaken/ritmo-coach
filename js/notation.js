@@ -15,7 +15,7 @@ export function countOf(k, sub) { const w = (COUNT_WORDS[sub] || COUNT_WORDS[4])
 // a hand skill's bar: every slot is one snare stroke with its hand and accent
 export function skillBar(skill) {
   const cyc = parsePattern(skill.pattern), n = 4 * skill.sub;
-  return { sub: skill.sub, slots: Array.from({ length: n }, (_, k) => { const c = cyc[k % cyc.length]; return { hand: c.hand, acc: c.acc, drums: ['snare'] }; }) };
+  return { sub: skill.sub, slots: Array.from({ length: n }, (_, k) => { const c = cyc[k % cyc.length]; return c.rest ? null : { hand: c.hand, acc: c.acc, graceN: c.graceN, grace: c.grace, drums: ['snare'] }; }) };
 }
 
 const r1 = x => Math.round(x * 10) / 10;
