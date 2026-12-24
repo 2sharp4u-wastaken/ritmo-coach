@@ -18,6 +18,8 @@ import { APP_VERSION, newerVersion, showUpdateBar } from './version.js';
 import { freePractice } from './practice.js';
 import { rudMenu, rudStars } from './rudiments.js';
 import { stylesMenu } from './styles.js';
+import { songsMenu, songStars, allSongs } from './songplay.js';
+import { SONG_BY_ID } from './songs.js';
 import { STYLES } from './backing.js';
 import { LINEAR, LINEAR_BY_ID, POSITIONS, POSITION_BY_ID, LINEAR_GAME, POSITION_GAME, linearMenu, linearStars, positionsMenu, positionStars } from './linear.js';
 import { readMenu, readStars } from './reading.js';
@@ -221,6 +223,7 @@ export function home() {
     ...(p.settings.surface === 'kit' ? [['feet', '👟', 'רגליים', `${FEET.length} תרגילים`, feetStars(p), FEET.length * 3, 'g-feet']] : []),
     ['read', '📖', 'קריאת תווים', `${READ_LESSONS.length} שיעורים`, readStars(p), READ_LESSONS.length * 3, 'g-read'],
     ['rud', '🎯', 'רודימנטים', `${RUDIMENTS.length} רודימנטים`, rudStars(p), RUDIMENTS.length * 3, 'g-rud'],
+    ['songs', '🎵', 'שירים', `${allSongs().length} שירים`, songStars(p), allSongs().length * 3, 'g-songs'],
     ['styles', '🎶', 'מוזיקת ליווי', `${STYLES.length} סגנונות`, null, null, 'g-styles'],
     ['free', '⏱️', 'תרגול חופשי', 'מטרונום וטיימר', null, null, 'g-free'],
     ['recorder', '🎵', 'חלילית', `${LEVELS.length} שלבים`, recorderStars(p), LEVELS.length * 3, 'g-rec'],
@@ -304,6 +307,7 @@ export function home() {
   $('#free').onclick = async () => { await audio.init(); freePractice(p, home); };
   $('#rud').onclick = async () => { await audio.init(); rudMenu(p, home); };
   $('#styles').onclick = async () => { await audio.init(); stylesMenu(p, home); };
+  $('#songs').onclick = async () => { await audio.init(); songsMenu(p, home); };
   $('#linear').onclick = async () => { await audio.init(); linearMenu(p, home); };
   $('#pos16').onclick = async () => { await audio.init(); positionsMenu(p, home); };
   $('#read').onclick = async () => { await audio.init(); readMenu(p, home); };
@@ -377,7 +381,7 @@ function familyHTML(cur) {
 
 // ---------- weekly summary ----------
 let weekOff = 0;
-const GROUP_HE = { coach: '🥁 אימון המאמן', rudiments: '🎯 רודימנטים', linear: '🦶 פילים לינאריים', pos16: '🔢 שש-עשרה בפעמה', reading: '📖 קריאת תווים', beats: '🎸 מקצבי רוק', limbs: '🦶 יד ורגל', fills: '🥁 פילים', feet: '👟 רגליים', recorder: '🎵 חלילית' };
+const GROUP_HE = { coach: '🥁 אימון המאמן', rudiments: '🎯 רודימנטים', songs: '🎵 שירים', linear: '🦶 פילים לינאריים', pos16: '🔢 שש-עשרה בפעמה', reading: '📖 קריאת תווים', beats: '🎸 מקצבי רוק', limbs: '🦶 יד ורגל', fills: '🥁 פילים', feet: '👟 רגליים', recorder: '🎵 חלילית' };
 const shortDate = d => d.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
 const mins = sec => Math.round(sec / 60);
 function week(p, el) {
@@ -476,10 +480,10 @@ function skills(p, el) {
 function history(p, el) {
   const ss = [...p.sessions].reverse().slice(0, 40);
   el.innerHTML = `<div class="card scroll"><table class="tbl"><thead><tr><th>תאריך</th><th>דקות</th><th>סיבובים</th><th>הכי טוב</th><th>נקודות</th><th>אירועים</th></tr></thead><tbody>
-    ${ss.length ? ss.map(s => `<tr><td>${new Date(s.ts).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ${new Date(s.ts).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</td><td class="tnum">${Math.round(s.dur / 60)}</td><td class="tnum">${s.rounds}</td><td class="tnum">${s.best}</td><td class="tnum">${s.xp}</td><td>${(s.events || []).map(e => `${e.pass ? '🏅' : '✗'} ${esc(SKILL_BY_ID[e.skill]?.title || '')}`).join(', ')}${s.beats ? '🎸 מקצבי רוק' : ''}${s.limbs ? '🦶 יד ורגל' : ''}${s.fills ? '🥁 פילים' : ''}${s.feet ? '👟 רגל שמאל' : ''}${s.recorder ? '🎵 חלילית' : ''}${s.rud ? '🎯 רודימנטים' : ''}${s.linear ? '🦶 פילים לינאריים' : ''}${s.pos16 ? '🔢 שש-עשרה' : ''}${s.read ? '📖 קריאת תווים' : ''}${s.early ? ' (הופסק)' : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">עוד אין אימונים.</td></tr>'}
+    ${ss.length ? ss.map(s => `<tr><td>${new Date(s.ts).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ${new Date(s.ts).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</td><td class="tnum">${Math.round(s.dur / 60)}</td><td class="tnum">${s.rounds}</td><td class="tnum">${s.best}</td><td class="tnum">${s.xp}</td><td>${(s.events || []).map(e => `${e.pass ? '🏅' : '✗'} ${esc(SKILL_BY_ID[e.skill]?.title || '')}`).join(', ')}${s.beats ? '🎸 מקצבי רוק' : ''}${s.limbs ? '🦶 יד ורגל' : ''}${s.fills ? '🥁 פילים' : ''}${s.feet ? '👟 רגל שמאל' : ''}${s.recorder ? '🎵 חלילית' : ''}${s.rud ? '🎯 רודימנטים' : ''}${s.songs ? '🎵 שירים' : ''}${s.linear ? '🦶 פילים לינאריים' : ''}${s.pos16 ? '🔢 שש-עשרה' : ''}${s.read ? '📖 קריאת תווים' : ''}${s.early ? ' (הופסק)' : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">עוד אין אימונים.</td></tr>'}
     </tbody></table></div>
     <div class="card scroll"><h3 style="margin-bottom:8px">סיבובים אחרונים</h3><table class="tbl"><thead><tr><th>שלב</th><th>סוג</th><th>מהירות</th><th>ציון</th><th>סטייה ממוצעת</th><th>הערות</th></tr></thead><tbody>
-    ${[...p.rounds].reverse().slice(0, 40).map(r => `<tr><td>${esc((SKILL_BY_ID[r.skill] || BEAT_BY_ID[r.skill] || LIMB_BY_ID[r.skill] || FILL_BY_ID[r.skill] || FOOT_BY_ID[r.skill] || LEVEL_BY_ID[r.skill] || RUD_BY_ID[r.skill] || LINEAR_BY_ID[r.skill] || POSITION_BY_ID[r.skill] || READ_BY_ID[r.skill])?.title || r.skill)}</td><td>${{ lesson: 'שיעור', test: 'מבחן', review: 'חזרה', warmup: 'חימום', remedial: 'ממוקד', challenge: 'אתגר', practice: 'תרגול חופשי', beat: 'מקצב', limb: 'יד ורגל', fill: 'פיל', foot: 'רגליים', recorder: 'חלילית', rud: 'רודימנט', linear: 'פיל לינארי', pos16: 'שש-עשרה', read: 'קריאה' }[r.kind] || ''}</td><td class="tnum">${r.bpm ?? ''}</td><td class="tnum"><b>${r.score}</b></td><td class="tnum" dir="ltr">${r.meanOff != null ? (r.meanOff > 0 ? '+' : '') + Math.round(r.meanOff * 1000) + 'ms' : ''}</td><td class="small">${(r.weak || []).map(w => WEAK_TXT[w]).join(' · ')}</td></tr>`).join('')}
+    ${[...p.rounds].reverse().slice(0, 40).map(r => `<tr><td>${esc((SKILL_BY_ID[r.skill] || BEAT_BY_ID[r.skill] || LIMB_BY_ID[r.skill] || FILL_BY_ID[r.skill] || FOOT_BY_ID[r.skill] || LEVEL_BY_ID[r.skill] || RUD_BY_ID[r.skill] || SONG_BY_ID[r.skill] || LINEAR_BY_ID[r.skill] || POSITION_BY_ID[r.skill] || READ_BY_ID[r.skill])?.title || r.skill)}</td><td>${{ lesson: 'שיעור', test: 'מבחן', review: 'חזרה', warmup: 'חימום', remedial: 'ממוקד', challenge: 'אתגר', practice: 'תרגול חופשי', beat: 'מקצב', limb: 'יד ורגל', fill: 'פיל', foot: 'רגליים', recorder: 'חלילית', rud: 'רודימנט', song: 'שיר', linear: 'פיל לינארי', pos16: 'שש-עשרה', read: 'קריאה' }[r.kind] || ''}</td><td class="tnum">${r.bpm ?? ''}</td><td class="tnum"><b>${r.score}</b></td><td class="tnum" dir="ltr">${r.meanOff != null ? (r.meanOff > 0 ? '+' : '') + Math.round(r.meanOff * 1000) + 'ms' : ''}</td><td class="small">${(r.weak || []).map(w => WEAK_TXT[w]).join(' · ')}</td></tr>`).join('')}
     </tbody></table></div>`;
 }
 

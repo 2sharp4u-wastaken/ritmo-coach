@@ -49,6 +49,9 @@ async function hashPass(pw, salt) {
   let h = 0x811c9dc5; for (const b of data) h = Math.imul(h ^ b, 0x01000193) >>> 0; return 'f' + h.toString(16);
 }
 // The electronic kit stays set up one way ('right' | 'left'); each drummer is right- or left-handed on their own.
+// songs written in the chart editor, kept on this device for every player
+export const customSongs = () => (db && db.songs) || [];
+export function setCustomSongs(list) { db.songs = list; save(); }
 export const kitSide = () => db.kitSide || null;
 export function setKitSide(v) { db.kitSide = v; save(); }
 const onKit = p => p.settings.surface === 'kit';

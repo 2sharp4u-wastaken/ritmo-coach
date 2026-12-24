@@ -110,6 +110,8 @@ export class Player {
       if (e.what === 'drum') a.drum(tt, e.drum, e.vol, bus); else a.note(tt, e.midi, e.len * step * 0.95, e.voice, e.vol);
     });
     (b.melody || []).forEach(([k, midi, len]) => a.note(t + k * step, midi, len * step * 0.92, 'lead', 0.11));
+    // a song's own drum part (rows of 16 steps), when the drummer listens to how it should sound
+    if (b.part) { const sw = b.swing || 0; Object.entries(b.part).forEach(([drum, on]) => on.forEach(k => a.drum(t + (k + (sw && k % 4 === 2 ? sw : 0)) * step, drum, drum === 'hat' || drum === 'ride' ? 0.6 : 0.85, bus))); }
     if (this.click) for (let q = 0; q < 4; q++) a.click(t + q * 4 * step, q === 0);
   }
   stop() { this.playing = false; clearInterval(this.timer); this.audio.stopAll(); }
