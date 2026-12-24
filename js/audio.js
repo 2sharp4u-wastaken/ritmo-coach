@@ -5,7 +5,15 @@ export const PROFILES = {
   pad:    { filter: { type: 'highpass', freq: 1800 }, clickFreq: 520,  clickType: 'sine',     clickAttack: 0.006 },
   // Pillow/book: dull thud -> listen below 350 Hz, click is a high short tick.
   pillow: { filter: { type: 'lowpass',  freq: 350 },  clickFreq: 2600, clickType: 'sine',     clickAttack: 0.001 },
+  // Acoustic kit in a room: loud, every drum from the kick's beater to the cymbals -> only room rumble is cut (150 Hz),
+  // a stroke must jump well above the ringing that came before it (rise), the threshold sits lower under the snare
+  // so a soft hi-hat still counts (thrFactor), and the click is a bright triangle tick that cuts through the drums.
+  // Not tuned on a real kit yet.
+  drums:  { filter: { type: 'highpass', freq: 150 },  clickFreq: 2000, clickType: 'triangle', clickAttack: 0.001, rise: 1.4, thrFactor: 0.15 },
 };
+// the microphone surfaces (an electronic kit is MIDI and has no profile)
+export const MIC_SURFACES = ['pad', 'pillow', 'drums'];
+export const SURFACE_HE = { pad: 'פד', pillow: 'כרית', drums: 'תופים', kit: 'סנר' };
 
 class Engine {
   constructor() {
@@ -114,6 +122,7 @@ class Engine {
   }
   onMidi(fn) { this.midiHandlers.add(fn); return () => this.midiHandlers.delete(fn); }
   config(c) { if ('enabled' in c) this.inputOff = !c.enabled;
+    if (c.filter) c = { rise: this.profile.rise || 0, ...c }; // every profile change sends the filter
     if (this.node) this.node.port.postMessage({ type: 'config', ...c }); else if (this.core) this.core.config(c); }
   onOnset(fn) { this.onsetHandlers.add(fn); return () => this.onsetHandlers.delete(fn); }
   onMeter(fn) { this.meterHandlers.add(fn); return () => this.meterHandlers.delete(fn); }

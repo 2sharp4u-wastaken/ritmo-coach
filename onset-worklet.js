@@ -10,12 +10,16 @@ class DetectorCore {
     this.capturing = false; this.capEnd = 0; this.capPeak = 0; this.capTime = 0;
     this.meterAcc = 0; this.meterN = 0; this.meterEvery = Math.round(sampleRate * 0.05);
     this.meterOn = true; this.enabled = true;
+    // rise > 0 (acoustic kit): a hop starts a stroke only if it jumps that many times above the recent level,
+    // so a ringing cymbal or snare that stays above the threshold is not heard as more strokes
+    this.rise = 0; this.recent = 0;
     this.setFilter('none', 0);
   }
   config(m) {
     if (m.threshold != null) this.threshold = m.threshold;
     if (m.refractory != null) this.refractory = m.refractory;
     if (m.floorMult != null) this.floorMult = m.floorMult;
+    if (m.rise != null) this.rise = m.rise;
     if (m.filter) this.setFilter(m.filter.type, m.filter.freq);
     if (m.meter != null) this.meterOn = m.meter;
     if (m.enabled != null) this.enabled = m.enabled;
@@ -45,13 +49,14 @@ class DetectorCore {
     }
   }
   onHop(p, t) {
+    const recent = this.recent; this.recent = this.recent * 0.8 + p * 0.2; // about 6 ms of memory
     if (this.capturing) {
       if (p > this.capPeak) this.capPeak = p;
       if (t >= this.capEnd) { this.capturing = false; if (this.enabled) this.post({ type: 'onset', time: this.capTime, peak: this.capPeak }); }
       return;
     }
     const thr = Math.max(this.threshold, this.floor * this.floorMult);
-    if (p > thr && t - this.lastOnset >= this.refractory) {
+    if (p > thr && t - this.lastOnset >= this.refractory && (!this.rise || p > recent * this.rise)) {
       this.capturing = true; this.capTime = t; this.capPeak = p; this.capEnd = t + 0.012; this.lastOnset = t;
     } else if (p < thr) {
       this.floor = this.floor * 0.995 + p * 0.005; // slow floor tracking from quiet hops only

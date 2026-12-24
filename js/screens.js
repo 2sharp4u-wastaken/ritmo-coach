@@ -1,5 +1,5 @@
 // Onboarding, profile picker, home (journey), parents' area.
-import { audio, DRUM_HE } from './audio.js';
+import { audio, DRUM_HE, MIC_SURFACES, SURFACE_HE } from './audio.js';
 let kitOff = null;
 import { SKILLS, UNITS, BELTS, SKILL_BY_ID } from './curriculum.js';
 import { planSession, targetOf, startOf } from './coach.js';
@@ -127,6 +127,7 @@ async function onboarding(existing, backTo = null) {
     draft.surface = await choose(`על מה אתה מתופף, ${draft.name}?`, [
       ['pad', '🥁', 'פד אימון', 'המקל קופץ בחזרה'],
       ['pillow', '🛋️', 'כרית או ספר', 'המקל לא קופץ, מחזק ידיים'],
+      ['drums', '🪘', 'תופים אקוסטיים', 'מערכת תופים אמיתית, המיקרופון שומע אותה'],
       ['kit', '🎛️', 'תופים חשמליים', 'מחוברים למחשב בכבל USB'],
     ], 'על מה אתה מתופף?');
     // 3b. right- or left-handed
@@ -501,7 +502,7 @@ function settings(p, el) {
       <div class="setrow"><span class="lbl"><b>מוזיקה אהובה</b><br><span class="muted small">לבחירת שירים בהמשך</span></span>${seg('music', MUSIC_OPTS.map(([v, , t]) => [v, t]))}</div>
       <div class="setrow"><span class="lbl"><b>אורך אימון</b><br><span class="muted small">המאמן מתאים כמה סיבובים יהיו</span></span>${seg('sessionMin', [[5, '5 דק׳'], [10, '10'], [15, '15'], [20, '20']])}</div>
       <div class="setrow" data-nomirror><span class="lbl"><b>מתופף ימני או שמאלי</b><br><span class="muted small">שמאלי: התופים מסודרים הפוך, וכל ההוראות במשחק מתהפכות (יד שמאל מובילה, בס ברגל שמאל, היי-האט ברגל ימין)</span></span>${seg('lefty', [['false', 'ימני'], ['true', 'שמאלי']])}</div>
-      <div class="setrow"><span class="lbl"><b>משטח</b><br><span class="muted small">משנה מסנן, טיק-טק, יעדי מהירות (כרית: 10% לאט יותר)</span></span>${seg('surface', [['pad', 'פד'], ['pillow', 'כרית / ספר'], ['kit', 'תופים חשמליים']])}</div>
+      <div class="setrow"><span class="lbl"><b>משטח</b><br><span class="muted small">משנה מסנן, טיק-טק, יעדי מהירות (כרית: 10% לאט יותר)</span></span>${seg('surface', [['pad', 'פד'], ['pillow', 'כרית / ספר'], ['drums', 'תופים אקוסטיים'], ['kit', 'תופים חשמליים']])}</div>
       ${S.surface === 'kit' ? `<div class="setrow col" style="align-items:stretch"><span class="lbl"><b>תופים חשמליים (MIDI)</b><br><span class="muted small">חברו את המודול בכבל USB, ולחצו "בדיקת תופים". הכו על כל תוף ובדקו שהשם נכון.</span></span>
         <div class="row" data-nomirror><b class="small">סידור התופים (לכל השחקנים):</b><div class="seg" id="kitSide">${KIT_OPTS.map(([v, , t]) => `<button data-ks="${v}" class="${store.kitSide() === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
         <div class="row"><b class="small">באימון התיפוף:</b>${seg('kitHands', [['split', 'יד אחת על טום, השנייה על סנר'], ['snare', 'הכל על הסנר']])}</div>
@@ -514,9 +515,9 @@ function settings(p, el) {
     </div>
     <div class="card col"><h3>גרסה</h3><div class="row"><span class="grow">האפליקציה בגרסה <b class="tnum">${APP_VERSION}</b></span><button class="btn" id="checkUpd">בדיקת עדכונים</button></div></div>
     <div class="card col"><h3>כיול</h3>
-      ${['pad', 'pillow'].map(k => `<p class="small">${k === 'pad' ? 'פד' : 'כרית'}: ${c[k] && c[k].method === 'skipped' ? 'דילגו על הכיול (ערכים רגילים)' : c[k] ? `כויל ${new Date(c[k].ts).toLocaleDateString('he-IL')} · עיכוב ${Math.round(c[k].latency * 1000)}ms` : 'לא כויל'}</p>`).join('')}
+      ${MIC_SURFACES.map(k => `<p class="small">${SURFACE_HE[k]}: ${c[k] && c[k].method === 'skipped' ? 'דילגו על הכיול (ערכים רגילים)' : c[k] ? `כויל ${new Date(c[k].ts).toLocaleDateString('he-IL')} · עיכוב ${Math.round(c[k].latency * 1000)}ms` : 'לא כויל'}</p>`).join('')}
       <p class="muted small">כיילו מחדש כשמחליפים מכשיר, מקום, אוזניות (במיוחד בלוטות׳) או כשהבדיקה נראית לא מדויקת.</p>
-      ${S.surface === 'kit' ? '<p class="small">תופים חשמליים: אין צורך בכיול.</p>' : `<div><button class="btn" id="recal">כיול מחדש (${S.surface === 'pad' ? 'פד' : 'כרית'})</button></div>`}</div>
+      ${S.surface === 'kit' ? '<p class="small">תופים חשמליים: אין צורך בכיול.</p>' : `<div><button class="btn" id="recal">כיול מחדש (${SURFACE_HE[S.surface]})</button></div>`}</div>
     <div class="card col"><h3>מתופפים</h3>
       <div class="row"><label for="rn" class="small">שם:</label><input id="rn" class="field" style="font-size:18px;max-width:220px;padding:8px 12px" value="${esc(p.name)}"><button class="btn" id="saveName">שמירה</button></div>
       <div class="row"><button class="btn" id="addKid">➕ הוספת מתופף</button><button class="btn" id="switch">החלפת מתופף</button></div></div>

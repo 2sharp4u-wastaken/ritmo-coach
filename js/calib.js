@@ -1,5 +1,5 @@
 // Microphone setup and calibration flow (first run, new surface, or from the parents' area).
-import { audio, measureNoise, loopbackLatency, tapLatency, measureClickBleed, DRUM_HE } from './audio.js';
+import { audio, measureNoise, loopbackLatency, tapLatency, measureClickBleed, DRUM_HE, SURFACE_HE } from './audio.js';
 import { render, coachHTML, say, $, sleep, esc, mood, toast } from './ui.js';
 import * as store from './store.js';
 import { device } from './device.js';
@@ -75,7 +75,7 @@ export async function guidedCheck(p, need = 3) {
   const kit = p.settings.surface === 'kit';
   applyCalib(p); audio.config({ refractory: 0.15, enabled: true });
   render(`${coachHTML('')}<div class="card col center"><h3>בדיקה אחרונה</h3>
-    <p>${kit ? 'תכה על כל תוף שתרצה, שלוש פעמים.' : `תכה ${need} מכות על ה${p.settings.surface === 'pad' ? 'פד' : 'כרית'}. כל מכה שאני שומע מדליקה עיגול.`}</p>
+    <p>${kit ? 'תכה על כל תוף שתרצה, שלוש פעמים.' : `תכה ${need} מכות על ה${p.settings.surface === 'drums' ? 'סנר' : SURFACE_HE[p.settings.surface]}. כל מכה שאני שומע מדליקה עיגול.`}</p>
     <div class="hitdots" id="dots">${'<span></span>'.repeat(need)}</div><p class="small" id="ckDrum">&nbsp;</p>
     <p class="muted small" id="ckMsg">מקשיב...</p>
     <div class="row" style="justify-content:center" id="ckBtns" hidden>${kit ? '' : '<button class="btn" id="ckRecal">כיול מחדש</button>'}<button class="btn" id="ckRetry">נסה שוב</button><button class="btn quiet" id="ckSkip">להמשיך בכל זאת</button></div></div>`);
@@ -102,12 +102,13 @@ export async function guidedCheck(p, need = 3) {
 // Full calibration. Returns true when saved.
 export async function calibrationFlow(p, { fromParents = false } = {}) {
   if (p.settings.surface === 'kit') return true; // nothing to calibrate on an electronic kit
-  const surf = p.settings.surface, isPad = surf === 'pad';
-  shell(`<p>הניחו את הטלפון או המחשב על השולחן, בערך מטר מה${isPad ? 'פד' : 'כרית'}, במקום שקט.</p>
+  const surf = p.settings.surface, isPad = surf === 'pad', drums = surf === 'drums', name = SURFACE_HE[surf] || 'פד';
+  shell(`<p>${drums ? 'הניחו את הטלפון או המחשב שניים-שלושה מטרים מהתופים, מול הסנר ולא צמוד למצילות. מכשיר צמוד לתופים שומע מכות חזקות מדי ומתבלבל.' : `הניחו את הטלפון או המחשב על השולחן, בערך מטר מה${name}, במקום שקט.`}</p>
+    ${drums && !p.settings.headphones ? '<p class="small notice">תופים אמיתיים חזקים מהטיק-טק. עם אוזניות (עם חוט) הילד ישמע את הטיק, והמיקרופון לא ישמע אותו.</p>' : ''}
     <p class="muted small">${p.settings.headphones ? 'אוזניות מחוברות: נכייל עם תיפוף יחד עם הטיק.' : 'בלי אוזניות: הרמקול צריך להיות פתוח בעוצמה בינונית.'}</p>
     <div class="row"><button class="btn primary" id="go">מתחילים</button><button class="btn quiet" id="skip">דילוג על הכיול</button></div>
     <p class="muted small">אפשר לדלג ולכייל מאוחר יותר מאזור ההורים. בלי כיול הבדיקה פחות מדויקת.</p>`);
-  say(`עכשיו אני לומד איך נשמע ה${isPad ? 'פד' : 'כרית'} שלך. זה לוקח דקה.`);
+  say(`עכשיו אני לומד איך נשמע${drums ? 'ים התופים' : ` ה${name}`} שלך. זה לוקח דקה.`);
   if (await new Promise(r => { $('#go').onclick = () => r(false); $('#skip').onclick = () => r(true); })) return skipCalibration(p);
   const mic = await ensureMic(p);
   if (!mic.ok) { $('#calBody').innerHTML = micErrorHTML(mic.reason) + `<button class="btn" id="retry">נסו שוב</button>`; say('אני לא שומע את המיקרופון. בקש עזרה מאבא או אמא.'); await new Promise(r => $('#retry').onclick = r); return calibrationFlow(p, { fromParents }); }
@@ -122,10 +123,10 @@ export async function calibrationFlow(p, { fromParents = false } = {}) {
   // 2. strokes
   let thr0 = Math.max(noise.p90 * 3, 0.003), peaks = [];
   for (let attempt = 0; attempt < 3 && peaks.length < 5; attempt++) {
-    $('#calBody').innerHTML = `<h3>שלב 2: שמונה מכות</h3><p>תכה 8 מכות רגילות, לאט, אחת אחרי השנייה. כמו שאתה מתופף בדרך כלל.</p>
+    $('#calBody').innerHTML = `<h3>שלב 2: שמונה מכות</h3><p>תכה 8 מכות רגילות${drums ? ' על הסנר' : ''}, לאט, אחת אחרי השנייה. כמו שאתה מתופף בדרך כלל.</p>
       <div class="hitdots" id="dots">${'<span></span>'.repeat(8)}</div>${meterUI()}`;
     const offA = bindMeter(0.25);
-    await say(attempt ? 'בוא ננסה שוב. שמונה מכות, קצת יותר חזק.' : 'שלב שני: תכה שמונה מכות רגילות, לאט.');
+    await say(attempt ? 'בוא ננסה שוב. שמונה מכות, קצת יותר חזק.' : `שלב שני: תכה שמונה מכות רגילות${drums ? ' על הסנר' : ''}, לאט.`);
     audio.config({ filter: audio.profile.filter, threshold: thr0, refractory: 0.15, enabled: true });
     peaks = [];
     await new Promise(res => {
@@ -137,13 +138,14 @@ export async function calibrationFlow(p, { fromParents = false } = {}) {
   }
   offM();
   if (peaks.length < 5) {
-    $('#calBody').innerHTML = `<div class="notice err">לא הצלחתי לשמוע מספיק מכות. נסו לקרב את המכשיר, לבדוק שהמיקרופון לא מכוסה, או לעבור ל${isPad ? 'פד' : 'משטח'} אחר.</div><div class="row"><button class="btn" id="retry">נסו שוב</button><button class="btn quiet" id="skip">דילוג על הכיול</button></div>`;
+    $('#calBody').innerHTML = `<div class="notice err">לא הצלחתי לשמוע מספיק מכות. ${drums ? 'בדקו שהמיקרופון לא מכוסה ושהמכשיר מול הסנר, והכו בסנר מכות ברורות.' : `נסו לקרב את המכשיר, לבדוק שהמיקרופון לא מכוסה, או לעבור ל${isPad ? 'פד' : 'משטח'} אחר.`}</div><div class="row"><button class="btn" id="retry">נסו שוב</button><button class="btn quiet" id="skip">דילוג על הכיול</button></div>`;
     await say('לא שמעתי מספיק מכות. בוא ננסה שוב.');
     if (await new Promise(r => { $('#retry').onclick = () => r(false); $('#skip').onclick = () => r(true); })) return skipCalibration(p);
     return calibrationFlow(p, { fromParents });
   }
   const mp = med(peaks);
-  const threshold = Math.max(noise.p90 * 2.5, mp * 0.22, 0.002);
+  // on an acoustic kit the snare sets the level, and a soft hi-hat must still count: a lower share of it
+  const threshold = Math.max(noise.p90 * 2.5, mp * (audio.profile.thrFactor || 0.22), 0.002);
   const quiet = mp < noise.p90 * 4;
 
   // 3. latency

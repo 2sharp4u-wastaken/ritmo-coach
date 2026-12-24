@@ -170,7 +170,7 @@ async function greet(S) {
 }
 
 async function micCheck(S) {
-  frame(S, `<div class="card col center"><h3>בדיקת שמיעה</h3><p>תכה מכה אחת חזקה על ה${{ pad: 'פד', pillow: 'כרית', kit: 'סנר' }[S.p.settings.surface] || 'פד'}.</p>
+  frame(S, `<div class="card col center"><h3>בדיקת שמיעה</h3><p>תכה מכה אחת חזקה על ה${{ pad: 'פד', pillow: 'כרית', drums: 'סנר', kit: 'סנר' }[S.p.settings.surface] || 'פד'}.</p>
     <div class="meter"><i id="meterFill"></i></div><p class="muted small" id="mcStatus">מקשיב...</p>
     <div class="row" style="justify-content:center" hidden id="mcBtns"><button class="btn" id="mcRetry">נסה שוב</button><button class="btn" id="mcRecal">כיול מחדש</button><button class="btn quiet" id="mcSkip">להמשיך בכל זאת</button></div></div>`);
   const fill = $('#meterFill'), c = store.calib(S.p);
