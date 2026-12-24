@@ -178,6 +178,8 @@ class Engine {
     return this.music;
   }
   setMusicVolume(v) { this.musicBus().gain.value = v; }
+  // a decoded audio file (the family's own song) through the music volume
+  playBuffer(buf, t) { const s = this.ctx.createBufferSource(); s.buffer = buf; s.connect(this.musicBus()); s.start(t); return s; }
   // One synth note by MIDI number: 'bass' (round, low-passed), 'keys' (soft electric piano), 'lead' (a melody voice), 'skank' (short chord stab).
   note(t, midi, dur, voice = 'keys', vol = 0.2) {
     const c = this.ctx, f = 440 * Math.pow(2, (midi - 69) / 12), out = this.musicBus(), g = c.createGain();

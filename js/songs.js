@@ -119,6 +119,26 @@ export const SONGS = [
 ];
 export const SONG_BY_ID = Object.fromEntries(SONGS.map(s => [s.id, s]));
 
+// What is wrong with a written song, in words for the editor (empty when it can be played).
+export function validateSong(s) {
+  const errs = [];
+  if (!s || typeof s !== 'object') return ['זה לא שיר'];
+  if (!String(s.title || '').trim()) errs.push('חסר שם לשיר');
+  if (!(s.bpm >= 40 && s.bpm <= 220)) errs.push('מהירות בין 40 ל-220');
+  if (!Array.isArray(s.sections) || !s.sections.length) return [...errs, 'צריך לפחות חלק אחד'];
+  s.sections.forEach((x, i) => {
+    const n = x.name || `חלק ${i + 1}`;
+    if (!(x.bars >= 1 && x.bars <= 32)) errs.push(`${n}: בין 1 ל-32 תיבות`);
+    if (!GROOVES[x.groove]) errs.push(`${n}: לא נבחר מקצב`);
+    if (x.fill && !FILLS[x.fill]) errs.push(`${n}: פיל לא מוכר`);
+    if (!Array.isArray(x.chords) || !x.chords.length) errs.push(`${n}: חסרים אקורדים`);
+    else x.chords.forEach(c => { if (!CHORD_RE.test(c)) errs.push(`${n}: האקורד ${c} לא מוכר`); });
+    if (x.melody && (!Array.isArray(x.melody) || x.melody.length !== x.bars)) errs.push(`${n}: מנגינה לא באורך החלק`);
+  });
+  return errs;
+}
+const CHORD_RE = /^[A-G][#b]?(m(?!aj)|maj7|7|m7|sus4|dim)?7?$/;
+
 // The song bar by bar: section, chord, the drummer's part (rows), melody, and whether it is a fill or a new section.
 export function songBars(song) {
   const out = [];

@@ -4,10 +4,11 @@
 import { audio } from './audio.js';
 import { Grader, TIPS } from './grader.js';
 import * as store from './store.js';
-import { render, coachHTML, say, mood, $, $$, esc, confetti, keepAwake, starsHTML, stopSpeaking } from './ui.js';
+import { render, coachHTML, say, mood, $, $$, esc, confetti, keepAwake, starsHTML, stopSpeaking, toast } from './ui.js';
 import { calibrationFlow, ensureMic, applyCalib, micErrorHTML } from './calib.js';
 import { STYLE_BY_ID, Player } from './backing.js';
 import { SONGS, SONG_BY_ID, songBars, rowList, songRound } from './songs.js';
+import { songEditor, exportSongs, importSongs, ownFile } from './songedit.js';
 
 const SPEEDS = [60, 75, 90, 100], BAR_W = 196;
 // which kit drums count for a row (a ride or crash can stand in for the hi-hat)
@@ -35,7 +36,9 @@ export function songsMenu(p, onExit) {
     ${coachHTML('בוחרים שיר, מקשיבים איך התופים נשמעים, ואז מנגנים עם הלהקה.')}
     <h3>שירים ישנים שכולם מכירים</h3><div class="songlist">${pd.map(card).join('')}</div>
     <h3>שירים מקוריים של ריתמו</h3><div class="songlist">${orig.map(card).join('')}</div>
-    ${mine.length ? `<h3>שירים שכתבנו</h3><div class="songlist">${mine.map(card).join('')}</div>` : ''}
+    <h3>שירים שכתבנו</h3>${mine.length ? `<div class="songlist">${mine.map(s => card(s).replace('</button>', `<span class="row"><span class="btn sm" data-edit="${s.id}" role="button">✏️ עריכה</span></span></button>`)).join('')}</div>` : '<p class="muted small">עוד אין. אפשר לכתוב שיר משלכם: חלקים, אקורדים ומה המתופף מנגן.</p>'}
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="newSong">✏️ שיר חדש</button><button class="btn" id="own">🎧 לנגן עם שיר משלי</button>
+      ${mine.length ? '<button class="btn quiet" id="expSongs">שמירת השירים לקובץ</button>' : ''}<label class="btn quiet" for="impSongs">טעינת שירים מקובץ</label><input type="file" id="impSongs" accept="application/json,.json" hidden></div>
     <p class="muted small">את השירים הישנים כתבו לפני יותר ממאה שנה, אז מותר לנגן אותם. הליווי והמנגינה מתנגנים מהאפליקציה עצמה.</p>`);
   say('איזה שיר ננגן?');
   $('#back').onclick = () => {
@@ -43,7 +46,14 @@ export function songsMenu(p, onExit) {
     if (log.rounds) store.finishSession(p, { ts: log.ts, dur: Math.round(log.seconds), rounds: log.rounds, xp: log.xp, best: log.best, events: [], songs: true });
     log = null; onExit();
   };
-  $$('[data-song]').forEach(b => b.onclick = () => songScreen(p, songById(b.dataset.song), onExit));
+  $$('[data-song]').forEach(b => b.onclick = e => {
+    if (e.target.closest('[data-edit]')) return songEditor(p, () => songsMenu(p, onExit), songById(e.target.closest('[data-edit]').dataset.edit));
+    songScreen(p, songById(b.dataset.song), onExit);
+  });
+  $('#newSong').onclick = () => songEditor(p, () => songsMenu(p, onExit));
+  $('#own').onclick = () => ownFile(p, () => songsMenu(p, onExit));
+  if ($('#expSongs')) $('#expSongs').onclick = exportSongs;
+  $('#impSongs').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const n = await importSongs(f); toast(n ? `נטענו ${n} שירים` : 'לא נמצאו שירים בקובץ'); } catch (err) { toast('הקובץ לא תקין'); } songsMenu(p, onExit); };
 }
 
 function laneHTML(bars) {
