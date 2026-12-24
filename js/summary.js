@@ -30,6 +30,8 @@ export function weeklySummary(p, start = weekStart()) {
     const t = st && (st.tests || []).find(x => x.pass && inWeek(x.ts));
     if (t) passed.push({ id: s.id, title: s.title, ts: t.ts });
   });
+  // reading belts earned this week count as passed too
+  Object.entries(p.readBelts || {}).forEach(([id, b], i) => { if (b.earned && inWeek(b.earned)) passed.push({ id, title: `חגורת קריאה ${+id.slice(1)}`, ts: b.earned }); });
   passed.sort((a, b) => a.ts - b.ts);
   const failedTests = SKILLS.reduce((a, s) => a + (((p.skills || {})[s.id]?.tests || []).filter(x => !x.pass && inWeek(x.ts)).length), 0);
 
@@ -41,7 +43,7 @@ export function weeklySummary(p, start = weekStart()) {
 
   // what was played: coach rounds versus each game, free practice by its own log
   const KIND_GROUP = { lesson: 'coach', test: 'coach', review: 'coach', warmup: 'coach', remedial: 'coach', challenge: 'coach', practice: 'coach',
-    beat: 'beats', limb: 'limbs', fill: 'fills', foot: 'feet', recorder: 'recorder', rud: 'rudiments', song: 'songs', linear: 'linear', pos16: 'pos16', read: 'reading' };
+    beat: 'beats', limb: 'limbs', fill: 'fills', foot: 'feet', recorder: 'recorder', rud: 'rudiments', song: 'songs', readtest: 'reading', linear: 'linear', pos16: 'pos16', read: 'reading' };
   const played = {};
   rounds.forEach(r => { const g = KIND_GROUP[r.kind] || 'other'; played[g] = (played[g] || 0) + 1; });
   const free = (p.free || []).filter(f => inWeek(f.ts));

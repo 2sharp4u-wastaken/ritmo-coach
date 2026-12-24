@@ -7,6 +7,7 @@ import { render, coachHTML, say, mood, $, $$, esc, confetti, keepAwake, starsHTM
 import { calibrationFlow, ensureMic, applyCalib, micErrorHTML } from './calib.js';
 import { parseScore, scoreSVG, scoreRound, xAt } from './score.js';
 import { CHAPTERS, LESSONS, LESSON_BY_ID, lessonOpen, PASS_STARS } from './readcourse.js';
+import { readGamesMenu, beltsEarned } from './readgame.js';
 
 const COUNT_IN = 4, STEP = 4, MIN_BPM = 40, MAX_BPM = 120;
 
@@ -28,6 +29,7 @@ export function readMenu(p, onExit) {
   render(`
     <div class="row"><button class="iconbtn" id="back" aria-label="חזרה">→</button><h2 class="grow">📖 קריאת תווים</h2><span class="chip">⭐ ${readStars(p)} / ${LESSONS.length * 3}</span></div>
     ${coachHTML(line)}
+    <button class="card row readgames" id="readGames"><span class="sic">🎲</span><span class="grow col" style="gap:2px;align-items:flex-start"><b>קריאה מהדף וחגורות קריאה</b><small class="muted">תיבות חדשות בכל פעם, ומבחן לכל חגורה</small></span><span class="chip">🥋 ${beltsEarned(p)} / 5</span></button>
     <div class="journey">${CHAPTERS.map((c, ci) => `<div class="unit" style="--u:${c.color}">
       <h3><span class="unum">${ci + 1}</span><span class="grow">${esc(c.title)}</span></h3>
       <details class="rintro"><summary class="small">מה לומדים כאן?</summary><p class="small">${esc(c.intro)}</p></details>
@@ -40,6 +42,7 @@ export function readMenu(p, onExit) {
     if (log.rounds) store.finishSession(p, { ts: log.ts, dur: Math.round(log.seconds), rounds: log.rounds, xp: log.xp, best: log.best, events: [], read: true });
     log = null; onExit();
   };
+  $('#readGames').onclick = () => readGamesMenu(p, () => readMenu(p, onExit));
   $$('[data-les]').forEach(b => b.onclick = () => {
     if (!isOpen(p, b.dataset.les)) return toast('השיעור ייפתח אחרי שתקבל שני כוכבים בשיעור הקודם 🔒');
     lessonScreen(p, LESSON_BY_ID[b.dataset.les], onExit);
@@ -89,14 +92,14 @@ function lessonScreen(p, les, onExit, result = null) {
 }
 
 // moves the playhead to a moment (in beats from the first bar) and scrolls the score to keep it in view
-function placeHead(bars, beat) {
+export function placeHead(bars, beat) {
   const box = $('#score'), ph = $('#phead'); if (!box || !ph) return;
   const x = xAt(Math.max(0, beat), bars.length);
   ph.setAttribute('x', String(x - 1.5));
   box.scrollLeft = Math.max(0, x - box.clientWidth * 0.3);
 }
 
-async function prepareMic(p) {
+export async function prepareMic(p) {
   const res = await ensureMic(p);
   if (!res.ok) {
     render(`${coachHTML('')}<div class="card col">${micErrorHTML(res.reason)}<div class="row"><button class="btn" id="back">חזרה</button></div></div>`);
@@ -109,7 +112,7 @@ async function prepareMic(p) {
   return true;
 }
 
-function take(p, bars, marks, bpm, { demo = false }) {
+export function take(p, bars, marks, bpm, { demo = false }) {
   return new Promise(resolve => {
     const c = store.calib(p) || { latency: 0.08, bleed: 0 };
     applyCalib(p);
@@ -156,7 +159,7 @@ function take(p, bars, marks, bpm, { demo = false }) {
       if (demo) return done({ demo: true });
       const secs = round.end - (t0 - COUNT_IN * 60 / bpm);
       store.addPracticeTime(p, secs);
-      done(Object.assign(g.finalize({ surface: p.settings.surface }), { secs }));
+      done(Object.assign(g.finalize({ surface: p.settings.surface }), { secs, round }));
     }, (round.end - audio.now() + 0.6) * 1000);
   });
 }
