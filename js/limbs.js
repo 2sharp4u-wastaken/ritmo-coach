@@ -1,7 +1,7 @@
 // Hand and foot: a ladder of exercises for playing snare (hand) and bass drum (foot) together.
 // Built on the usual advice for limb independence: go slow and quiet, count out loud, give the foot
 // its own spotlight (more notes than the hand), and train the foot like a hand (singles, doubles, paradiddles).
-import { gameState, gameMenu, gameStars } from './beats.js';
+import { gameState, gameMenu, gameStars, rowsNotation } from './beats.js';
 
 const H = 'snare', F = 'kick';
 const Q = [0, 2, 4, 6], ANDS = [1, 3, 5, 7], ALL = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -46,6 +46,8 @@ export const LIMB_GAME = {
   hint: 'ספרו בקול יחד עם הספירה הגדולה. כתום = יד, כחול = רגל.',
   firstSay: 'קודם תקשיב, ואז תנגן איתי. לאט ובשקט, ולספור בקול.',
   praise3: 'וואו! היד והרגל עובדות ביחד!',
+  // under each note: R where the hand plays (with or without the foot), K where only the foot plays
+  notation: item => rowsNotation(item, { hand: (k, drums) => (drums.includes('snare') ? 'R' : 'K') }),
   // on an electronic kit the hand may play any hand drum, the foot plays the bass drum
   accept: { snare: ['snare', 'tom', 'hat', 'ride', 'crash'], kick: ['kick'] },
   tips: {

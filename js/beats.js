@@ -8,7 +8,8 @@ import { speedUp, SPEEDUP_SCORE } from './coach.js';
 import * as store from './store.js';
 import { render, coachHTML, say, mood, $, $$, esc, confetti, keepAwake, starsHTML, stopSpeaking } from './ui.js';
 import { calibrationFlow, ensureMic, applyCalib, micErrorHTML } from './calib.js';
-import { notationSVG, markNote } from './notation.js';
+import { notationSVG, markNote, rowsNotation } from './notation.js';
+export { rowsNotation };
 
 const STEP = 4, BARS = 4, COUNT_IN = 4;
 const COUNTS = ['1', '+', '2', '+', '3', '+', '4', '+'];
@@ -38,9 +39,13 @@ export const ROCK = {
     kit_snare: 'הסנר לא נופל בדיוק. ספור בקול ותכה בסנר בדיוק על "2" ועל "4".',
     kit_kick: 'הבס פחות מדויק. נגן לאט, ובדוק שהרגל נוחתת בדיוק יחד עם ההיי-האט.',
   },
+  notation: item => rowsNotation(item, { noSticking: true }),
   // every 8th is played; slots with snare or bass should sound louder
   cyc: item => ALL.map(k => ({ col: k, hand: 'R', acc: SNARE.includes(k) || item.bass.includes(k) })),
 };
+
+// the notation bar above the grid; on unless switched off (remembered per player)
+const showNtn = p => p.settings.notation !== false;
 
 export function gameState(G, p, id) {
   p[G.key] = p[G.key] || {};
@@ -54,6 +59,7 @@ const nextItem = (G, p) => G.items.find(b => gameState(G, p, b.id).stars < 2) ||
 const N = G => G.steps || 8;
 // a hi-hat row can open on some steps
 const soundOf = (r, s) => (r.open && r.open.includes(s) ? 'ohat' : r.cls);
+
 
 function gridHTML(G, item, mini = false) {
   const steps = Array.from({ length: N(G) }, (_, k) => k);
@@ -98,8 +104,8 @@ function itemScreen(G, p, item, onExit, log, result = null, { listen = false } =
     <div class="row"><button class="iconbtn" id="back" aria-label="${G.backLabel}">→</button><h2 class="grow">${G.word} ${item.n}</h2>${starsHTML(st.stars)}</div>
     ${coachHTML('')}
     <div class="stagecard">
-      <div class="hwinfo"><span>${esc(item.title)}</span><span class="tnum">${st.best ? `הכי טוב: ${st.best}` : ''}</span></div>
-      ${G.notation ? `<div class="notation" id="gNtn">${notationSVG(G.notation(item))}</div>` : ''}
+      <div class="hwinfo"><span>${esc(item.title)}</span><span class="tnum">${st.best ? `הכי טוב: ${st.best}` : ''}${G.notation ? ` <button class="chip ntntog" id="ntnTog" aria-pressed="${showNtn(p)}">🎼 ${showNtn(p) ? 'להסתיר תווים' : 'להראות תווים'}</button>` : ''}</span></div>
+      ${G.notation ? `<div class="notation" id="gNtn"${showNtn(p) ? '' : ' hidden'}>${notationSVG(G.notation(item))}</div>` : ''}
       <div class="bstage">${gridHTML(G, item)}<div class="bcount" id="bcount"></div></div>
       ${G.sayCount ? '<div class="saycount" id="saycount" aria-hidden="true"></div>' : ''}
       <p class="lookhint">${item.how ? esc(item.how) + ' ' : ''}${G.hint}</p>
@@ -118,6 +124,11 @@ function itemScreen(G, p, item, onExit, log, result = null, { listen = false } =
   $('#back').onclick = () => { stopLoop(); stopSpeaking(); gameMenu(G, p, onExit, log); };
   const go = it => it && itemScreen(G, p, it, onExit, log, null, { listen: true });
   $('#prevItem').onclick = () => go(prev);
+  const tog = $('#ntnTog');
+  if (tog) tog.onclick = () => {
+    p.settings.notation = !showNtn(p); store.save();
+    $('#gNtn').hidden = !showNtn(p); tog.setAttribute('aria-pressed', showNtn(p)); tog.textContent = `🎼 ${showNtn(p) ? 'להסתיר תווים' : 'להראות תווים'}`;
+  };
   $('#nextItem').onclick = () => go(next);
   $('#listen').onclick = async () => {
     if (loop) stopLoop(); else { await audio.init(); stopSpeaking(); loopTo(G, item, bpm); }

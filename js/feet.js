@@ -1,6 +1,6 @@
 // Left foot: the hi-hat pedal as an instrument. Electronic kit only: the module sends a note when the foot
 // closes the hi-hat (the "chick"), which a microphone can't hear on an electronic kit.
-import { gameState, gameMenu, gameStars } from './beats.js';
+import { gameState, gameMenu, gameStars, rowsNotation } from './beats.js';
 
 const Q = [0, 2, 4, 6], ANDS = [1, 3, 5, 7], ALL = [0, 1, 2, 3, 4, 5, 6, 7];
 const ROWS = [['ride', 'רייד'], ['snare', 'סנר'], ['kick', 'בס'], ['pedal', 'רגל שמאל']];
@@ -39,6 +39,8 @@ export const FOOT_GAME = {
   hint: 'ספרו בקול יחד עם הספירה הגדולה. השורה "בס" היא רגל ימין, והשורה "רגל שמאל" היא פדל ההיי-האט.',
   firstSay: 'קודם תקשיב, ואז תנגן איתי. לאט, ולספור בקול.',
   praise3: 'וואו! ארבע גפיים עובדות ביחד!',
+  // hi-hat pedal as an x under the staff; no sticking line (the grid already says which limb)
+  notation: item => rowsNotation(item, { noSticking: true }),
   // a hand on the hi-hat pad instead of the ride counts too; the pedal row is only the hi-hat pedal
   accept: { ride: ['ride', 'hat', 'crash'], snare: ['snare'], kick: ['kick'], pedal: ['pedal'] },
   tips: {

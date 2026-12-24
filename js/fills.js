@@ -1,7 +1,7 @@
 // Tom fills: one-bar patterns that move the hands around the snare and the toms, and land on the crash.
 // On an electronic kit every row is graded on its own drum (a hit on the wrong tom is a miss there and an extra
 // elsewhere); on a pad or pillow the microphone only hears the timing of the whole stream.
-import { gameState, gameMenu, gameStars } from './beats.js';
+import { gameState, gameMenu, gameStars, rowsNotation } from './beats.js';
 
 const ALL = [0, 1, 2, 3, 4, 5, 6, 7];
 // rows top to bottom, as a drummer reads a kit chart
@@ -44,6 +44,8 @@ export const FILL_GAME = {
     extra: 'שמעתי מכות עודפות. אם פגעת בתוף לא נכון, זה נספר כמכה עודפת. נגן לאט ותסתכל על התוף הבא.',
     unsteady: 'הקצב לא יציב כשעוברים בין התופים. תאט, ותשמור על אותו מרחק בין כל המכות.',
   },
+  // hands alternate as in the grade: right on the counts, left on the "and"s; K where only the bass drum plays
+  notation: item => rowsNotation(item, { hand: (k, drums) => (drums.some(d => d !== 'kick') ? (k % 2 ? 'L' : 'R') : 'K') }),
   // the microphone hears one stream: every 8th where any drum plays, hands alternating
   cyc: item => ALL.filter(k => item.rows.some(r => r.on.includes(k))).map(k => ({ col: k, hand: k % 2 ? 'L' : 'R', acc: false })),
 };
