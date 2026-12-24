@@ -175,3 +175,13 @@ export function songRound(bars, bpm, t0, { from = 0, to = bars.length, swing = 0
   Object.values(parts).forEach(ns => ns.forEach((n, j) => { n.k = j; n.pos = j; }));
   return { notes, parts, clicks, iv: step * 2, beat, t0, end: t0 + (to - from) * 16 * step, cycleLen: notes.length, cyc: notes.map(n => ({ hand: n.hand, acc: false })), dynMode: 'none' };
 }
+
+// Where a chart stands at `el` seconds after its first beat: bar index and how far into it (0..1).
+// Before the first beat it rests on bar 0; after the last bar it rests at the end.
+export function chartPos(el, bpm, nBars) {
+  if (!(nBars > 0)) return { bar: 0, frac: 0, before: true, done: false };
+  if (el < 0) return { bar: 0, frac: 0, before: true, done: false };
+  const barLen = 240 / bpm, b = el / barLen;
+  if (b >= nBars) return { bar: nBars - 1, frac: 1, before: false, done: true };
+  return { bar: Math.floor(b), frac: b % 1, before: false, done: false };
+}

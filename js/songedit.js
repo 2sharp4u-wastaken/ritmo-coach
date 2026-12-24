@@ -5,7 +5,7 @@ import { audio } from './audio.js';
 import * as store from './store.js';
 import { render, coachHTML, say, $, $$, esc, toast, keepAwake, stopSpeaking, confirmBox } from './ui.js';
 import { STYLES, STYLE_BY_ID } from './backing.js';
-import { GROOVES, FILLS, validateSong, rowList } from './songs.js';
+import { GROOVES, FILLS, SONGS, validateSong, rowList, songBars, chartPos } from './songs.js';
 import { tapTempo } from './tempo.js';
 import { COUNTS16 } from './lineardata.js';
 
@@ -84,48 +84,96 @@ export async function importSongs(file) {
 }
 
 // ---------- your own audio file ----------
+// The file plays as it is. Under it either one groove loops, or a song chart (built-in or written here) scrolls bar by bar,
+// lined up by the song's tempo and the moment of its first beat in the file (kept per chart).
+const CHART_W = 176;
+function chartLane(bars) {
+  return bars.map((b, i) => `<div class="sngbar${b.fill ? ' fill' : ''}${b.first ? ' first' : ''}" data-b="${i}" style="width:${CHART_W}px">
+    <div class="shead">${b.first ? `<b>${esc(b.name)}</b>` : '<b></b>'}<small class="tnum">${i + 1}</small></div>
+    <div class="sgrid">${rowList(b.rows).map(r => Array.from({ length: 16 }, (_, k) => `<i class="${r.cls}${r.on.includes(k) ? ' x' : ''}" data-col="${k}"></i>`).join('')).join('')}</div>
+  </div>`).join('');
+}
 export async function ownFile(p, back) {
   const set = p.settings.ownFile || (p.settings.ownFile = { bpm: 100, offset: 0, groove: 'beat8', click: true });
-  let buf = null, name = '', src = null, startT = 0, timer = 0, raf = 0, taps = [];
+  set.offsets = set.offsets || {}; if (set.chart === undefined) set.chart = '';
+  const charts = [...SONGS, ...store.customSongs()];
+  if (set.chart && !charts.some(s => s.id === set.chart)) set.chart = '';
+  let buf = null, name = '', src = null, startT = 0, timer = 0, raf = 0, taps = [], chart = null, bars = [];
   render(`
     <div class="row"><button class="iconbtn" id="back" aria-label="חזרה">→</button><h2 class="grow">🎧 לנגן עם שיר משלי</h2></div>
     ${coachHTML('בוחרים שיר מהמכשיר, ומנגנים איתו. הקובץ נשאר רק במכשיר הזה, ריתמו רק מנגן אותו.')}
     <div class="card col">
       <label class="btn" for="file">📂 בחירת קובץ שמע</label><input type="file" id="file" accept="audio/*" hidden>
       <p class="small" id="fname">עוד לא נבחר קובץ.</p>
+      <label class="col small">מה להציג<select class="field" id="chart"><option value="">מקצב אחד שחוזר</option>${charts.map(s => `<option value="${esc(s.id)}" ${s.id === set.chart ? 'selected' : ''}>🎼 ${esc(s.title)}</option>`).join('')}</select></label>
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
         <label class="col small">מהירות השיר<input class="field tnum" id="bpm" type="number" min="40" max="220" value="${set.bpm}" style="width:90px"></label>
         <button class="btn" id="tap">👆 הקשה לקצב</button>
-        <label class="col small grow">הפעמה הראשונה אחרי (שניות)<input type="range" id="offset" min="0" max="10" step="0.05" value="${set.offset}" aria-label="תחילת הפעמה הראשונה"><span class="tnum" id="offLbl">${set.offset.toFixed(2)}</span></label>
+        <label class="col small grow">הפעמה הראשונה אחרי (שניות)<input type="range" id="offset" min="0" max="60" step="0.05" value="${set.offset}" aria-label="תחילת הפעמה הראשונה"><span class="tnum" id="offLbl">${set.offset.toFixed(2)}</span></label>
       </div>
-      <label class="col small">מקצב להציג<select class="field" id="groove">${Object.keys(GROOVES).map(g => `<option value="${g}" ${g === set.groove ? 'selected' : ''}>${GROOVE_HE[g] || g}</option>`).join('')}</select></label>
+      <div class="row" style="gap:6px;flex-wrap:wrap" id="fine"><button class="btn sm" data-nudge="-0.1">‎-0.1</button><button class="btn sm" data-nudge="-0.02">‎-0.02</button><button class="btn sm" data-nudge="0.02">‎+0.02</button><button class="btn sm" data-nudge="0.1">‎+0.1</button>
+        <button class="btn sm" id="mark" disabled>🎯 עכשיו הפעמה הראשונה</button></div>
+      <p class="small muted" id="chartTip" hidden>בוחרים את התווים, לוחצים נגן, ולוחצים "עכשיו הפעמה הראשונה" בדיוק כשתיבה 1 מתחילה בשיר. אחר כך מתקנים קצת עם הכפתורים. ריתמו זוכר את הזמן לכל שיר.</p>
+      <label class="col small" id="grooveRow">מקצב להציג<select class="field" id="groove">${Object.keys(GROOVES).map(g => `<option value="${g}" ${g === set.groove ? 'selected' : ''}>${GROOVE_HE[g] || g}</option>`).join('')}</select></label>
       <label class="row small" style="gap:6px"><input type="checkbox" id="click" ${set.click ? 'checked' : ''}> מטרונום עם השיר</label>
     </div>
-    <div class="stagecard"><div id="ogrid"></div><div class="fpbeats" id="beats" dir="ltr" style="justify-content:center"><i></i><i></i><i></i><i></i></div></div>
+    <div class="stagecard"><div id="ogrid"></div><div class="lane" id="olane" dir="ltr" hidden><div class="laneIn" id="olaneIn"></div></div>
+      <div class="fpbeats" id="beats" dir="ltr" style="justify-content:center"><i></i><i></i><i></i><i></i></div></div>
     <div class="row" style="justify-content:center"><button class="btn primary huge" id="go" disabled>נגן ▶</button></div>`);
   const grid = () => { const rows = rowList(GROOVES[set.groove]);
     $('#ogrid').innerHTML = `<div class="bgrid s16" dir="ltr"><span></span>${COUNTS16.map((c, k) => `<b data-col="${k}">${c}</b>`).join('')}${rows.map(r => `<span>${r.name}</span>${COUNTS16.map((_, k) => `<i class="${r.cls} ${r.on.includes(k) ? 'x' : ''}" data-col="${k}"></i>`).join('')}`).join('')}</div>`; };
-  grid();
+  const setOffset = v => { set.offset = Math.max(0, Math.min(60, Math.round(v * 100) / 100)); if (chart) set.offsets[chart.id] = set.offset;
+    $('#offset').value = set.offset; $('#offLbl').textContent = set.offset.toFixed(2); store.save(); };
+  let curBar = -1;
+  const placeChart = (bar, frac) => {
+    const lane = $('#olane'), h = $('#ohead'); if (!lane || !h) return;
+    const x = 20 + (bar + frac) * CHART_W;
+    h.style.transform = `translateX(${x}px)`;
+    lane.scrollLeft = Math.max(0, x - lane.clientWidth * 0.3);
+    if (bar !== curBar) { $$('#olaneIn .sngbar.now').forEach(e => e.classList.remove('now')); const c = document.querySelector(`#olaneIn .sngbar[data-b="${bar}"]`); if (c) c.classList.add('now'); curBar = bar; }
+  };
+  const showChart = () => {
+    chart = set.chart ? charts.find(s => s.id === set.chart) : null;
+    $('#ogrid').hidden = !!chart; $('#grooveRow').hidden = !!chart; $('#olane').hidden = !chart; $('#chartTip').hidden = !chart;
+    if (!chart) { bars = []; grid(); return; }
+    bars = songBars(chart); curBar = -1;
+    set.bpm = chart.bpm; $('#bpm').value = chart.bpm;
+    setOffset(set.offsets[chart.id] ?? 0);
+    $('#olaneIn').style.width = `${bars.length * CHART_W + 40}px`;
+    $('#olaneIn').innerHTML = chartLane(bars) + '<div class="lhead" id="ohead"></div>';
+    placeChart(0, 0);
+  };
+  showChart();
   const stop = () => {
     if (!src) return;
     try { src.stop(); } catch (e) {} src = null; clearInterval(timer); cancelAnimationFrame(raf); audio.stopAll();
     const secs = audio.now() - startT; if (secs >= 20) { store.addPracticeTime(p, secs); store.markDay(p); store.save(); }
-    $('#go').textContent = 'נגן ▶'; document.body.dataset.awake = ''; keepAwake(false);
+    $('#go').textContent = 'נגן ▶'; $('#mark').disabled = true; document.body.dataset.awake = ''; keepAwake(false);
   };
+  const outLat = () => (audio.ctx.outputLatency || audio.ctx.baseLatency) || 0;
   const start = async () => {
     await audio.init(); audio.setMusicVolume((p.settings.backing || {}).vol ?? 0.7);
     startT = audio.now() + 0.15; src = audio.playBuffer(buf, startT);
-    const beat = () => 60 / set.bpm; let n = Math.ceil(-set.offset / beat()), next = startT + set.offset + n * beat();
-    const sched = () => { while (next < audio.now() + 0.3) { if (set.click && next >= startT) audio.click(next, ((n % 4) + 4) % 4 === 0); n++; next += beat(); } };
+    const beat = () => 60 / set.bpm;
+    // the click follows the offset even when it is changed while the song plays
+    let lastT = -Infinity;
+    const sched = () => {
+      const now = audio.now(), b = beat(), base = startT + set.offset;
+      for (let n = Math.ceil((Math.max(now, lastT + b / 2) - base) / b), t = base + n * b; t < now + 0.3; n++, t = base + n * b) {
+        if (set.click && t >= startT) audio.click(t, ((n % 4) + 4) % 4 === 0);
+        lastT = t;
+      }
+    };
     sched(); timer = setInterval(sched, 50);
     const draw = () => {
-      const el = audio.now() - startT - set.offset, b = el / beat(), step = Math.floor((b * 4) % 16);
+      const el = audio.now() - outLat() - startT - set.offset, b = el / beat(), step = Math.floor(((b * 4) % 16 + 16) % 16);
       $$('#beats i').forEach((e, i) => e.classList.toggle('on', el >= 0 && Math.floor(b) % 4 === i && b % 1 < 0.25));
-      $$('#ogrid [data-col]').forEach(e => e.classList.toggle('on', el >= 0 && +e.dataset.col === step));
+      if (chart) { const pos = chartPos(el, set.bpm, bars.length); placeChart(pos.bar, pos.frac); }
+      else $$('#ogrid [data-col]').forEach(e => e.classList.toggle('on', el >= 0 && +e.dataset.col === step));
       raf = requestAnimationFrame(draw);
     };
     draw(); src.onended = () => stop();
-    $('#go').textContent = '⏹ עצור'; document.body.dataset.awake = '1'; keepAwake(true);
+    $('#go').textContent = '⏹ עצור'; $('#mark').disabled = false; document.body.dataset.awake = '1'; keepAwake(true);
   };
   $('#file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -133,9 +181,12 @@ export async function ownFile(p, back) {
     try { buf = await audio.ctx.decodeAudioData(await f.arrayBuffer()); name = f.name; $('#fname').textContent = `🎵 ${name} · ${Math.round(buf.duration)} שניות`; $('#go').disabled = false; }
     catch (err) { buf = null; $('#fname').textContent = 'את הקובץ הזה אי אפשר לנגן. נסו קובץ mp3 או m4a.'; $('#go').disabled = true; }
   };
+  $('#chart').onchange = e => { set.chart = e.target.value; store.save(); showChart(); };
   $('#bpm').onchange = e => { set.bpm = Math.max(40, Math.min(220, +e.target.value || 100)); store.save(); };
   $('#tap').onclick = () => { taps.push(performance.now() / 1000); taps = taps.slice(-8); const b = tapTempo(taps); if (b) { set.bpm = b; $('#bpm').value = b; store.save(); } };
-  $('#offset').oninput = e => { set.offset = +e.target.value; $('#offLbl').textContent = set.offset.toFixed(2); store.save(); };
+  $('#offset').oninput = e => setOffset(+e.target.value);
+  $$('[data-nudge]').forEach(b => b.onclick = () => setOffset(set.offset + +b.dataset.nudge));
+  $('#mark').onclick = () => { if (src) setOffset(audio.now() - outLat() - startT); };
   $('#groove').onchange = e => { set.groove = e.target.value; store.save(); grid(); };
   $('#click').onchange = e => { set.click = e.target.checked; store.save(); };
   $('#go').onclick = () => src ? stop() : start();
