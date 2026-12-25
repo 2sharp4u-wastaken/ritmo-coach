@@ -94,12 +94,13 @@ function chartLane(bars) {
     <div class="sgrid">${rowList(b.rows).map(r => Array.from({ length: 16 }, (_, k) => `<i class="${r.cls}${r.on.includes(k) ? ' x' : ''}" data-col="${k}"></i>`).join('')).join('')}</div>
   </div>`).join('');
 }
-export async function ownFile(p, back) {
+// opts.buf/name: a file already loaded (coming back from a scored play); opts.play(song, rec): open the scored play
+export async function ownFile(p, back, opts = {}) {
   const set = p.settings.ownFile || (p.settings.ownFile = { bpm: 100, offset: 0, groove: 'beat8', click: true });
   set.offsets = set.offsets || {}; set.bpms = set.bpms || {}; if (set.chart === undefined) set.chart = '';
   const charts = [...SONGS, ...store.customSongs()];
   if (set.chart && !charts.some(s => s.id === set.chart)) set.chart = '';
-  let buf = null, name = '', src = null, startT = 0, timer = 0, raf = 0, taps = [], chart = null, bars = [];
+  let buf = opts.buf || null, name = opts.name || '', src = null, startT = 0, timer = 0, raf = 0, taps = [], chart = null, bars = [];
   render(`
     <div class="row"><button class="iconbtn" id="back" aria-label="חזרה">→</button><h2 class="grow">🎧 לנגן עם שיר משלי</h2></div>
     ${coachHTML('בוחרים שיר מהמכשיר, ומנגנים איתו. הקובץ נשאר רק במכשיר הזה, ריתמו רק מנגן אותו.')}
@@ -115,6 +116,7 @@ export async function ownFile(p, back) {
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap" id="fine"><button class="btn sm" data-nudge="-0.1">‎-0.1</button><button class="btn sm" data-nudge="-0.02">‎-0.02</button><button class="btn sm" data-nudge="0.02">‎+0.02</button><button class="btn sm" data-nudge="0.1">‎+0.1</button>
         <button class="btn sm" id="mark" disabled>🎯 עכשיו הפעמה הראשונה</button><button class="btn sm" id="auto" disabled>🪄 סנכרון אוטומטי</button></div>
+      <button class="btn primary" id="score" hidden>⭐ לנגן עם השיר ולקבל ציון</button>
       <p class="small" id="syncLbl" hidden></p>
       <p class="small muted" id="chartTip" hidden>בוחרים קובץ ואת התווים של אותו שיר, וריתמו מוצא לבד את המהירות ואת הפעמה הראשונה. אם התווים קצת לפני או אחרי השיר, מתקנים עם הכפתורים. ריתמו זוכר את זה לכל שיר.</p>
       <label class="col small" id="grooveRow">מקצב להציג<select class="field" id="groove">${Object.keys(GROOVES).map(g => `<option value="${g}" ${g === set.groove ? 'selected' : ''}>${GROOVE_HE[g] || g}</option>`).join('')}</select></label>
@@ -126,7 +128,8 @@ export async function ownFile(p, back) {
   fillBtSlot();
   const grid = () => { const rows = rowList(GROOVES[set.groove]);
     $('#ogrid').innerHTML = `<div class="bgrid s16" dir="ltr"><span></span>${COUNTS16.map((c, k) => `<b data-col="${k}">${c}</b>`).join('')}${rows.map(r => `<span>${r.name}</span>${COUNTS16.map((_, k) => `<i class="${r.cls} ${r.on.includes(k) ? 'x' : ''}" data-col="${k}"></i>`).join('')}`).join('')}</div>`; };
-  const setOffset = v => { set.offset = Math.max(0, Math.min(60, Math.round(v * 100) / 100)); if (chart) set.offsets[chart.id] = set.offset;
+  const key = () => chart.id + (name ? '|' + name : '');
+  const setOffset = v => { set.offset = Math.max(0, Math.min(60, Math.round(v * 100) / 100)); if (chart) set.offsets[key()] = set.offset;
     $('#offset').value = set.offset; $('#offLbl').textContent = set.offset.toFixed(2); store.save(); };
   let curBar = -1;
   const placeChart = (bar, frac) => {
@@ -139,12 +142,13 @@ export async function ownFile(p, back) {
   const showChart = () => {
     chart = set.chart ? charts.find(s => s.id === set.chart) : null;
     $('#ogrid').hidden = !!chart; $('#grooveRow').hidden = !!chart; $('#olane').hidden = !chart; $('#chartTip').hidden = !chart;
-    if (!chart) { bars = []; $('#syncLbl').hidden = true; $('#auto').disabled = true; grid(); return; }
+    if (!chart) { bars = []; $('#syncLbl').hidden = true; $('#auto').disabled = true; $('#score').hidden = true; grid(); return; }
     bars = songBars(chart); curBar = -1;
-    set.bpm = set.bpms[chart.id] || chart.bpm; $('#bpm').value = set.bpm;
-    setOffset(set.offsets[chart.id] ?? 0);
-    $('#auto').disabled = !buf;
-    if (buf) autoSync();
+    set.bpm = set.bpms[key()] || chart.bpm; $('#bpm').value = set.bpm;
+    const saved = set.offsets[key()];
+    setOffset(saved ?? 0);
+    $('#auto').disabled = !buf; $('#score').hidden = !(buf && opts.play);
+    if (buf && saved === undefined) autoSync();
     $('#olaneIn').style.width = `${bars.length * CHART_W + 40}px`;
     $('#olaneIn').innerHTML = chartLane(bars) + '<div class="lhead" id="ohead"></div>';
     placeChart(0, 0);
@@ -157,10 +161,11 @@ export async function ownFile(p, back) {
     const r = findSync(onsetEnvelope(mono, buf.sampleRate), chart.bpm);
     const lbl = $('#syncLbl'); lbl.hidden = false;
     if (!r) { lbl.textContent = 'לא הצלחתי למצוא את הקצב בקובץ. אפשר לסמן את הפעמה הראשונה עם 🎯 בזמן הניגון.'; return; }
-    set.bpm = r.bpm; set.bpms[chart.id] = r.bpm; $('#bpm').value = r.bpm; setOffset(r.offset);
+    set.bpm = r.bpm; set.bpms[key()] = r.bpm; $('#bpm').value = r.bpm; setOffset(r.offset);
     lbl.textContent = `🪄 סונכרן: תיבה 1 מתחילה אחרי ${r.offset.toFixed(2)} שניות, ${r.bpm} פעימות בדקה. אם התווים קצת לפני או אחרי השיר, מתקנים עם הכפתורים למעלה.`;
   }
   showChart();
+  if (buf) { $('#fname').textContent = `🎵 ${name} · ${Math.round(buf.duration)} שניות`; $('#go').disabled = false; }
   const stop = () => {
     if (!src) return;
     try { src.stop(); } catch (e) {} src = null; clearInterval(timer); cancelAnimationFrame(raf); audio.stopAll();
@@ -195,12 +200,13 @@ export async function ownFile(p, back) {
   $('#file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     stop(); await audio.init();
-    try { buf = await audio.ctx.decodeAudioData(await f.arrayBuffer()); name = f.name; $('#fname').textContent = `🎵 ${name} · ${Math.round(buf.duration)} שניות`; $('#go').disabled = false; if (chart) { $('#auto').disabled = false; autoSync(); } }
+    try { buf = await audio.ctx.decodeAudioData(await f.arrayBuffer()); name = f.name; $('#fname').textContent = `🎵 ${name} · ${Math.round(buf.duration)} שניות`; $('#go').disabled = false; if (chart) showChart(); }
     catch (err) { buf = null; $('#fname').textContent = 'את הקובץ הזה אי אפשר לנגן. נסו קובץ mp3 או m4a.'; $('#go').disabled = true; }
   };
   $('#chart').onchange = e => { set.chart = e.target.value; store.save(); showChart(); };
   $('#auto').onclick = () => autoSync();
-  $('#bpm').onchange = e => { set.bpm = Math.max(40, Math.min(220, +e.target.value || 100)); if (chart) set.bpms[chart.id] = set.bpm; store.save(); };
+  $('#score').onclick = () => { if (!buf || !chart || !opts.play) return; stop(); stopSpeaking(); opts.play(chart, { buf, name, offset: set.offset, bpm: set.bpm }); };
+  $('#bpm').onchange = e => { set.bpm = Math.max(40, Math.min(220, +e.target.value || 100)); if (chart) set.bpms[key()] = set.bpm; store.save(); };
   $('#tap').onclick = () => { taps.push(performance.now() / 1000); taps = taps.slice(-8); const b = tapTempo(taps); if (b) { set.bpm = b; $('#bpm').value = b; store.save(); } };
   $('#offset').oninput = e => setOffset(+e.target.value);
   $$('[data-nudge]').forEach(b => b.onclick = () => setOffset(set.offset + +b.dataset.nudge));

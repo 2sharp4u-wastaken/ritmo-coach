@@ -32,7 +32,7 @@ export const FILLS = {
   stop:   P({ crash: 'x---------------', kick: 'x---------------' }),
 };
 export const ROW_NAMES = { crash: 'קראש', ride: 'רייד', hat: 'היי-האט', snare: 'סנר', tom1: 'טום 1', tom3: 'פלור', kick: 'בס' };
-const ROW_ORDER = ['crash', 'ride', 'hat', 'snare', 'tom1', 'tom3', 'kick'];
+export const ROW_ORDER = ['crash', 'ride', 'hat', 'snare', 'tom1', 'tom3', 'kick'];
 
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 export function parseMelodyBar(str) {
@@ -212,8 +212,9 @@ export function onsetEnvelope(samples, rate, hop = 0.01) {
     let e = 0, last = 0;
     // a first difference favours drums' attacks over sustained bass and pads
     for (let j = i * n, end = j + n; j < end; j++) { const d = samples[j] - last; last = samples[j]; e += d * d; }
-    const le = Math.log(1e-9 + e / n); energy[i] = e;
-    env[i] = i ? Math.max(0, le - prev) : 0; prev = le;
+    // a rise in amplitude (not in decibels), so loud kicks and snares outweigh soft hi-hat 8ths
+    const a = Math.sqrt(e / n); energy[i] = e;
+    env[i] = i ? Math.max(0, a - prev) : 0; prev = a;
   }
   return { env, energy, hop: n / rate };
 }

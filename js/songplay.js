@@ -7,10 +7,11 @@ import * as store from './store.js';
 import { render, coachHTML, say, mood, $, $$, esc, confetti, keepAwake, starsHTML, stopSpeaking, toast } from './ui.js';
 import { calibrationFlow, ensureMic, applyCalib, micErrorHTML, btSlotHTML, fillBtSlot } from './calib.js';
 import { STYLE_BY_ID, Player } from './backing.js';
-import { SONGS, SONG_BY_ID, songBars, rowList, songRound, groupSongs } from './songs.js';
+import { SONGS, SONG_BY_ID, songBars, rowList, songRound, groupSongs, ROW_ORDER, ROW_NAMES } from './songs.js';
 import { songEditor, exportSongs, importSongs, ownFile } from './songedit.js';
 
-const SPEEDS = [60, 75, 90, 100], BAR_W = 196;
+const SPEEDS = [60, 75, 90, 100];
+let BAR_W = 196; // wider bars on the big chart (playing with a recording)
 // which kit drums count for a row (a ride or crash can stand in for the hi-hat)
 const ACCEPT = { hat: ['hat', 'ride', 'crash'], ride: ['ride', 'hat'], crash: ['crash', 'ride'], snare: ['snare'], kick: ['kick'], tom1: ['tom1', 'tom2'], tom3: ['tom3', 'tom4'] };
 
@@ -62,19 +63,38 @@ export function songsMenu(p, onExit) {
     songScreen(p, songById(b.dataset.song), onExit);
   });
   $('#newSong').onclick = () => songEditor(p, () => songsMenu(p, onExit));
-  $('#own').onclick = () => ownFile(p, () => songsMenu(p, onExit));
+  // your own recording: back from its scored play returns to it with the file still loaded
+  const openOwn = (pre = {}) => ownFile(p, () => songsMenu(p, onExit), { ...pre,
+    play: (song, rec) => songScreen(p, song, onExit, null, { rec, back: () => openOwn({ buf: rec.buf, name: rec.name }) }) });
+  $('#own').onclick = () => openOwn();
   if ($('#expSongs')) $('#expSongs').onclick = exportSongs;
   $('#impSongs').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const n = await importSongs(f); toast(n ? `נטענו ${n} שירים` : 'לא נמצאו שירים בקובץ'); } catch (err) { toast('הקובץ לא תקין'); } songsMenu(p, onExit); };
 }
 
-function laneHTML(bars) {
+// fixed: every bar shows the same drum rows in the same places (easier to read from the drum seat)
+function laneHTML(bars, fixed = false) {
+  const used = fixed ? ROW_ORDER.filter(k => bars.some(b => b.rows[k] && b.rows[k].length)) : null;
+  const rowsOf = b => fixed ? used.map(k => ({ cls: k, on: b.rows[k] || [] })) : rowList(b.rows);
   return bars.map((b, i) => `<div class="sngbar${b.fill ? ' fill' : ''}${b.first ? ' first' : ''}" data-b="${i}" style="width:${BAR_W}px">
-    <div class="shead">${b.first ? `<b>${esc(b.name)}</b>` : '<b></b>'}<span>${esc(b.chord)}</span><small class="tnum">${i + 1}</small></div>
-    <div class="sgrid">${rowList(b.rows).map(r => Array.from({ length: 16 }, (_, k) => `<i class="${r.cls}${r.on.includes(k) ? ' x' : ''}" data-col="${k}" data-row="${r.cls}"></i>`).join('')).join('')}</div>
+    <div class="shead">${b.first ? `<b>${esc(b.name)}</b>` : '<b></b>'}<span>${fixed ? '' : esc(b.chord)}</span><small class="tnum">${i + 1}</small></div>
+    <div class="sgrid">${rowsOf(b).map(r => Array.from({ length: 16 }, (_, k) => `<i class="${r.cls}${r.on.includes(k) ? ' x' : ''}" data-col="${k}" data-row="${r.cls}"></i>`).join('')).join('')}</div>
   </div>`).join('');
 }
+const LEGEND_COL = { crash: '#FFE27A', ride: '#FFC433', hat: '#FFC433', snare: '#FF7324', tom1: '#2DBE7E', tom3: '#0E8FA8', kick: '#2E66F5' };
+const legendHTML = bars => `<div class="row small" style="gap:12px;justify-content:center;flex-wrap:wrap">${ROW_ORDER.filter(k => bars.some(b => b.rows[k] && b.rows[k].length)).map(k => `<span><span style="color:${LEGEND_COL[k]}">■</span> ${ROW_NAMES[k]}</span>`).join('')}</div>`;
+// the recording plays so that chart bar `fromBar` falls at t0 (it starts mid-file when needed)
+function recPlayer(rec, t0, fromBar, bpm) {
+  const fileAt = rec.offset + fromBar * 240 / bpm, startAt = Math.max(audio.now() + 0.05, t0 - fileAt), off = Math.max(0, fileAt - (t0 - startAt));
+  const s = audio.ctx.createBufferSource(); s.buffer = rec.buf; s.connect(audio.musicBus()); s.start(startAt, off);
+  const h = { playing: true, stop() { h.playing = false; try { s.stop(); } catch (e) {} } };
+  s.onended = () => { h.playing = false; };
+  return h;
+}
 
-function songScreen(p, song, onExit, result = null) {
+// ctx.rec: play along with the user's own recording ({ buf, name, offset, bpm }) instead of the app's band; ctx.back: where back goes
+function songScreen(p, song, onExit, result = null, ctx = null) {
+  const rec = ctx && ctx.rec;
+  BAR_W = rec ? 250 : 196;
   const st = songState(p, song.id), style = STYLE_BY_ID[song.style], bars = songBars(song);
   const fam = familyOf(song);
   if (fam && fam.songs.length > 1) { (p.settings.songLevel = p.settings.songLevel || {})[fam.key] = song.id; store.save(); }
@@ -85,42 +105,43 @@ function songScreen(p, song, onExit, result = null) {
     const from = song.sections.slice(0, set.sec).reduce((a, s) => a + s.bars, 0);
     return [from, from + song.sections[set.sec].bars];
   };
-  const bpmNow = () => Math.round(song.bpm * set.speed / 100);
+  const bpmNow = () => rec ? rec.bpm : Math.round(song.bpm * set.speed / 100);
   const mic = p.settings.surface !== 'kit' && !p.settings.headphones;
   let player = null, raf = 0;
   render(`
     <div class="row"><button class="iconbtn" id="back" aria-label="כל השירים">→</button><h2 class="grow">${esc(song.title)}</h2>${starsHTML(st.stars)}</div>
     ${coachHTML('')}
     <div class="stagecard">
-      <div class="hwinfo"><span>${style ? `${style.icon} ${esc(style.name)}` : ''} · ${esc(song.credit || '')}</span><span class="tnum" id="bpmLbl">🥁 ${bpmNow()}</span></div>
-      <div class="lane" id="lane" dir="ltr"><div class="laneIn" id="laneIn" style="width:${bars.length * BAR_W + 40}px">${laneHTML(bars)}<div class="lhead" id="lhead"></div></div></div>
+      <div class="hwinfo"><span>${rec ? `🎧 ${esc(rec.name)}` : `${style ? `${style.icon} ${esc(style.name)}` : ''} · ${esc(song.credit || '')}`}</span><span class="tnum" id="bpmLbl">🥁 ${bpmNow()}</span></div>
+      <div class="lane${rec ? ' big' : ''}" id="lane" dir="ltr"><div class="laneIn" id="laneIn" style="width:${bars.length * BAR_W + 40}px">${laneHTML(bars, !!rec)}<div class="lhead" id="lhead"></div></div></div>
+      ${rec ? legendHTML(bars) : ''}
       <div class="bigcount tnum" id="bigcount" aria-hidden="true"></div>
-      ${mic ? '<p class="small notice">בלי אוזניות המיקרופון שומע גם את הלהקה. עם אוזניות או עם תופים חשמליים הבדיקה מדויקת יותר.</p>' : ''}
+      ${mic ? `<p class="small notice">${rec ? 'בלי אוזניות המיקרופון שומע גם את השיר. עם אוזניות או עם תופים חשמליים הבדיקה מדויקת יותר.' : 'בלי אוזניות המיקרופון שומע גם את הלהקה. עם אוזניות או עם תופים חשמליים הבדיקה מדויקת יותר.'}</p>` : ''}
       ${btSlotHTML()}
     </div>
     ${result ? resultHTML(result) : ''}
     <div class="card col" id="opts">
       ${fam && fam.songs.length > 1 ? `<div class="row secrow"><span class="small">שלב:</span>${fam.songs.map((x, i) => `<button class="btn sm ${x.id === song.id ? 'sel' : ''}" data-lvl="${esc(x.id)}">שלב ${fam.steps[i]}</button>`).join('')}</div>` : ''}
       <div class="row secrow"><span class="small">חלק:</span><button class="btn sm ${set.sec < 0 ? 'sel' : ''}" data-sec="-1">כל השיר</button>${song.sections.map((s, i) => `<button class="btn sm ${set.sec === i ? 'sel' : ''}" data-sec="${i}">${esc(s.name)}</button>`).join('')}</div>
-      <div class="row secrow"><span class="small">מהירות:</span>${SPEEDS.map(v => `<button class="btn sm ${set.speed === v ? 'sel' : ''}" data-speed="${v}">${v}%</button>`).join('')}</div>
+      ${rec ? '<p class="small muted">מנגנים עם השיר המקורי, במהירות שלו. הכוכבים על כל השיר.</p>' : `<div class="row secrow"><span class="small">מהירות:</span>${SPEEDS.map(v => `<button class="btn sm ${set.speed === v ? 'sel' : ''}" data-speed="${v}">${v}%</button>`).join('')}</div>
       <div class="row small" style="gap:14px;flex-wrap:wrap">
         <label class="row" style="gap:6px"><input type="checkbox" id="melody" ${set.melody ? 'checked' : ''}> מנגינה</label>
         <label class="row" style="gap:6px"><input type="checkbox" id="loop" ${set.loop ? 'checked' : ''}> בלופ (בהקשבה)</label>
-      </div>
+      </div>`}
     </div>
     <div class="row" style="justify-content:center" id="ctl"><button class="btn" id="listen">🔊 להקשיב</button><button class="btn primary huge" id="play">${result ? 'עוד פעם' : 'לנגן!'}</button></div>`);
   if (result) requestAnimationFrame(() => { const f = $('#ringFg'); if (f) f.style.strokeDashoffset = 2 * Math.PI * 52 * (1 - result.m.score / 100); });
   const [f0] = range(); placeHead(f0, 0);
   fillBtSlot();
   if (result && result.m.marks) result.m.marks.forEach(x => markCell(x, x.j));
-  const refresh = () => { stop(); songScreen(p, song, onExit, result); };
+  const refresh = () => { stop(); songScreen(p, song, onExit, result, ctx); };
   $$('[data-sec]').forEach(b => b.onclick = () => { set.sec = +b.dataset.sec; store.save(); refresh(); });
-  $$('[data-lvl]').forEach(b => b.onclick = () => { const next = fam.songs.find(x => x.id === b.dataset.lvl); if (!next || next.id === song.id) return; stop(); songScreen(p, next, onExit); });
+  $$('[data-lvl]').forEach(b => b.onclick = () => { const next = fam.songs.find(x => x.id === b.dataset.lvl); if (!next || next.id === song.id) return; stop(); songScreen(p, next, onExit, null, ctx); });
   $$('[data-speed]').forEach(b => b.onclick = () => { set.speed = +b.dataset.speed; store.save(); refresh(); });
-  $('#melody').onchange = e => { set.melody = e.target.checked; store.save(); };
-  $('#loop').onchange = e => { set.loop = e.target.checked; store.save(); };
+  if ($('#melody')) $('#melody').onchange = e => { set.melody = e.target.checked; store.save(); };
+  if ($('#loop')) $('#loop').onchange = e => { set.loop = e.target.checked; store.save(); };
   const stop = () => { if (player) player.stop(); player = null; cancelAnimationFrame(raf); document.body.dataset.awake = ''; keepAwake(false); };
-  $('#back').onclick = () => { stop(); stopSpeaking(); songsMenu(p, onExit); };
+  $('#back').onclick = () => { stop(); stopSpeaking(); if (ctx && ctx.back) ctx.back(); else songsMenu(p, onExit); };
   // the band: bass, chords and melody of each bar, plus the drum part when listening
   const band = (from, to, withDrums, loop) => {
     const list = bars.slice(from, to).map(b => ({ style, chord: b.chord, melody: set.melody ? b.melody : null, part: withDrums ? b.rows : null, swing: style.swing }));
@@ -143,22 +164,24 @@ function songScreen(p, song, onExit, result = null) {
   $('#listen').onclick = async () => {
     if (player) { stop(); $('#listen').textContent = '🔊 להקשיב'; return; }
     await audio.init(); stopSpeaking(); audio.setMusicVolume((p.settings.backing || {}).vol ?? 0.7);
-    const [from, to] = range(), { bars: list } = band(from, to, true, set.loop);
-    const t0 = audio.now() + 0.2;
-    player = new Player(audio, { bpm: bpmNow(), bars: list, drums: false });
-    player.play(t0); follow(t0, from, to - from, set.loop);
+    const [from, to] = range(), loop = set.loop && !rec;
+    let t0;
+    if (rec) { t0 = audio.now() + 0.2 + (from === 0 ? rec.offset : 0); player = recPlayer(rec, t0, from, bpmNow()); }
+    else { const { bars: list } = band(from, to, true, loop); t0 = audio.now() + 0.2; player = new Player(audio, { bpm: bpmNow(), bars: list, drums: false }); player.play(t0); }
+    follow(t0, from, to - from, loop);
     $('#listen').textContent = '⏹ עצור'; document.body.dataset.awake = '1'; keepAwake(true);
-    if (!set.loop) setTimeout(() => { if (player && !player.playing) { stop(); if (document.contains($('#listen'))) $('#listen').textContent = '🔊 להקשיב'; } }, ((to - from) * 240 / bpmNow() + 1) * 1000);
+    if (!loop) setTimeout(() => { if (player && !player.playing) { stop(); if (document.contains($('#listen'))) $('#listen').textContent = '🔊 להקשיב'; } }, ((to - from) * 240 / bpmNow() + 1) * 1000);
   };
   $('#play').onclick = async () => {
+    { const [a, b] = range(); if (!bars.slice(a, b).some(x => Object.values(x.rows).some(v => v.length))) return toast('בחלק הזה התופים שותקים. בחרו חלק אחר.'); }
     stop(); $$('#opts button, #opts input, #back, #listen, #play').forEach(b => b.disabled = true);
     await audio.init(); stopSpeaking();
     const hadCalib = !!store.calib(p);
-    if (!await prepareMic(p) || !hadCalib) return songScreen(p, song, onExit);
-    const m = await take(p, song, bars, range(), bpmNow(), band, follow, h => (player = h));
+    if (!await prepareMic(p) || !hadCalib) return songScreen(p, song, onExit, null, ctx);
+    const m = await take(p, song, bars, range(), bpmNow(), band, follow, h => (player = h), rec);
     player = null; cancelAnimationFrame(raf);
-    if (!m) return songScreen(p, song, onExit, result);
-    songScreen(p, song, onExit, afterTake(p, song, m, set));
+    if (!m) return songScreen(p, song, onExit, result, ctx);
+    songScreen(p, song, onExit, afterTake(p, song, m, rec ? { ...set, speed: 100 } : set), ctx);
   };
   if (result) say(result.line, { mood: result.m.stars >= 2 ? 'cheer' : null }).then(() => mood(null));
   else say(st.plays ? `ממשיכים עם ${song.title}. מוכן?` : 'קודם תקשיב לשיר עם התופים, ואז תנגן את התופים בעצמך.');
@@ -188,7 +211,7 @@ async function prepareMic(p) {
   return true;
 }
 
-function take(p, song, bars, [from, to], bpm, band, follow, setPlayer) {
+function take(p, song, bars, [from, to], bpm, band, follow, setPlayer, rec = null) {
   return new Promise(resolve => {
     const c = store.calib(p) || { latency: 0.08, bleed: 0 }, style = STYLE_BY_ID[song.style];
     applyCalib(p);
@@ -199,8 +222,10 @@ function take(p, song, bars, [from, to], bpm, band, follow, setPlayer) {
     const mic = p.settings.surface !== 'kit' && !p.settings.headphones;
     // without headphones the band plays softer, so the microphone hears the drummer more than the speakers
     audio.setMusicVolume(mic ? 0.3 : ((p.settings.backing || {}).vol ?? 0.7));
-    const player = new Player(audio, { bpm, bars: band(from, to, false, false).list, drums: false, click: !!p.settings.headphones });
-    player.play(t0); setPlayer(player);
+    let player;
+    if (rec) player = recPlayer(rec, t0, from, bpm);
+    else { player = new Player(audio, { bpm, bars: band(from, to, false, false).list, drums: false, click: !!p.settings.headphones }); player.play(t0); }
+    setPlayer(player);
     follow(t0, from, to - from, false);
     if (window.__ritmo && window.__ritmo.onRound) window.__ritmo.onRound(round);
     const opts = { latency: c.latency, bleed: p.settings.headphones ? 0 : c.bleed, hitLevel: c.hitLevel || 0 };

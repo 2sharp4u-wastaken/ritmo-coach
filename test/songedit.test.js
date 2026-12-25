@@ -51,7 +51,7 @@ function fakeSong(bpm, start, dur = 60, rate = 22050) {
   return { s, rate };
 }
 test('auto sync finds the recording\'s tempo and the time of its first bar', () => {
-  for (const [bpm, start, chartBpm] of [[80.4, 2.3, 80], [123.6, 0.71, 123], [79.2, 5.05, 80], [80, 0, 80]]) {
+  for (const [bpm, start, chartBpm] of [[80.4, 2.3, 80], [82, 1.08, 80], [123.6, 0.71, 123], [79.2, 5.05, 80], [80, 0, 80]]) {
     const { s, rate } = fakeSong(bpm, start), r = findSync(onsetEnvelope(s, rate), chartBpm);
     assert.ok(Math.abs(r.bpm - bpm) < 0.05, `bpm ${r.bpm} vs ${bpm}`);
     assert.ok(Math.abs(r.offset - start) < 0.03, `offset ${r.offset} vs ${start}`);
