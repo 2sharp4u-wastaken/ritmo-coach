@@ -97,7 +97,14 @@ class Engine {
       if (!window.isSecureContext) return { ok: false, reason: 'insecure' };
       try { this.midi = await navigator.requestMIDIAccess(); } catch (e) { return { ok: false, reason: 'mididenied' }; }
       this.rawHandlers = this.rawHandlers || new Set();
-      const hook = () => { this.midiInputs = [...this.midi.inputs.values()]; this.midiInputs.forEach(i => { i.onmidimessage = e => { this.rawHandlers.forEach(h => h(e.data, i.name)); this._midiMsg(e); }; }); };
+      this.midiStats = { raw: 0, notes: 0, err: '' };
+      // each step guarded on its own, so a fault in one listener can't stop the hit from reaching the game
+      const safe = (f, where) => { try { f(); } catch (err) { this.midiStats.err = `${where}: ${err && err.message || err}`; console.error(err); } };
+      const hook = () => { this.midiInputs = [...this.midi.inputs.values()]; this.midiInputs.forEach(i => { i.onmidimessage = e => {
+        this.midiStats.raw++;
+        this.rawHandlers.forEach(h => safe(() => h(e.data, i.name), 'raw'));
+        safe(() => this._midiMsg(e), 'hit');
+      }; }); };
       hook(); this.midi.onstatechange = hook;
     }
     this.midiInputs = [...this.midi.inputs.values()];
@@ -117,8 +124,9 @@ class Engine {
   _midiMsg(e) {
     const [st, note, vel] = e.data || [];
     if ((st & 0xf0) !== 0x90 || !vel) return; // note-on only
+    if (this.midiStats) this.midiStats.notes++;
     const drum = drumOf(note), pad = padOf(note);
-    this.midiHandlers.forEach(h => h({ note, vel, drum, pad }));
+    this.midiHandlers.forEach(h => { try { h({ note, vel, drum, pad }); } catch (err) { if (this.midiStats) this.midiStats.err = 'handler: ' + (err && err.message || err); console.error(err); } });
     // the splash comes from moving the hi-hat pedal without a stick: never a stroke
     if (drum === 'splash' || this.input !== 'midi' || this.inputOff) return;
     // how long ago the module sent it; a time stamp from another clock (or none) would place the hit far in the past

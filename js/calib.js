@@ -1,5 +1,6 @@
 // Microphone setup and calibration flow (first run, new surface, or from the parents' area).
-import { audio, measureNoise, loopbackLatency, tapLatency, measureClickBleed, DRUM_HE, SURFACE_HE } from './audio.js';
+import { audio, measureNoise, loopbackLatency, tapLatency, measureClickBleed, DRUM_HE, SURFACE_HE, drumOf, padOf } from './audio.js';
+import { APP_VERSION } from './version.js';
 import { render, coachHTML, say, $, sleep, esc, mood, toast } from './ui.js';
 import * as store from './store.js';
 import { device } from './device.js';
@@ -89,6 +90,8 @@ export async function kitDiag(el) {
     ${line('אתר מאובטח', window.isSecureContext ? 'כן' : 'לא', window.isSecureContext)}
     ${line('הרשאה למכשירי MIDI', { granted: 'אושרה', denied: 'נחסמה', prompt: 'עוד לא נשאלה' }[perm] || 'לא ידוע', perm === 'granted' ? true : perm === 'denied' ? false : null)}
     ${line('מכשירי MIDI', ins.length ? ins.map(i => `${i.name}${i.manufacturer ? ` (${i.manufacturer})` : ''} · ${i.state === 'connected' ? 'מחובר' : 'מנותק'} · ${i.connection === 'open' ? 'פתוח' : i.connection === 'pending' ? 'ממתין' : 'סגור'}`).join(' | ') : 'אין', ins.length > 0)}
+    ${line('מכות שריתמו קיבל', `${(audio.midiStats || {}).notes || 0} מתוך ${(audio.midiStats || {}).raw || 0} הודעות`, null)}
+    ${(audio.midiStats || {}).err ? line('שגיאה', audio.midiStats.err, false) : ''}
     <p class="small"><b>הודעות שהגיעו:</b> <span class="tnum" id="kdN">0</span>. הכו על כמה תופים.</p>
     <div class="kitlog" id="kdLog" dir="ltr"></div>
     <p class="muted small">אם יש מכשיר אבל לא מגיעות הודעות: בדקו שהמודול שולח MIDI בכבל ה-USB (ולא רק אודיו), ושתוכנה אחרת לא תופסת אותו. צילום מסך של החלון הזה יעזור לנו להבין מה קורה.</p></div>`;
@@ -149,7 +152,7 @@ export async function guidedCheck(p, need = 3) {
   render(`${coachHTML('')}<div class="card col center"><h3>בדיקה אחרונה</h3>
     <p>${kit ? 'תכה על כל תוף שתרצה, שלוש פעמים.' : `תכה ${need} מכות על ה${p.settings.surface === 'drums' ? 'סנר' : SURFACE_HE[p.settings.surface]}. כל מכה שאני שומע מדליקה עיגול.`}</p>
     <div class="hitdots" id="dots">${'<span></span>'.repeat(need)}</div><p class="small" id="ckDrum">&nbsp;</p>
-    <p class="muted small" id="ckMsg">מקשיב...</p>
+    <p class="muted small" id="ckMsg">מקשיב...</p>${kit ? '<p class="muted small tnum" id="ckStats" dir="rtl"></p>' : ''}
     <div class="row" style="justify-content:center" id="ckBtns" hidden>${kit ? '' : '<button class="btn" id="ckRecal">כיול מחדש</button>'}<button class="btn" id="ckRetry">נסה שוב</button><button class="btn quiet" id="ckSkip">להמשיך בכל זאת</button></div></div><div id="ckDiag"></div>`);
   say(kit ? 'בדיקה אחרונה: תכה על תוף שלוש פעמים.' : `בדיקה אחרונה: תכה ${need} מכות, ואני אראה לך שאני שומע.`);
   // One listener for the whole check. On an electronic kit it counts every pad hit straight from the kit (the MIDI note
@@ -160,9 +163,16 @@ export async function guidedCheck(p, need = 3) {
     if (label && $('#ckDrum')) $('#ckDrum').textContent = label;
     if (n >= need && onDone) onDone();
   };
+  // On the kit a hit counts from the raw message itself (a note-on with a velocity), so nothing later in the chain can
+  // drop it; the line under the dots shows what came in, for a screenshot if it still fails.
+  let raw = 0;
+  const stats = () => { const el = $('#ckStats'); if (!el) return; const st = audio.midiStats || {};
+    el.textContent = `הודעות מהתופים: ${raw} · מכות שנספרו: ${n} · גרסה ${APP_VERSION}${st.err ? ` · שגיאה: ${st.err}` : ''}`; };
   const off = kit
-    ? audio.onMidi(({ drum, pad }) => { if (drum !== 'splash') hit(DRUM_HE[pad] || DRUM_HE[drum] || ''); })
+    ? audio.onRawMidi(d => { raw++; const note = d[1], vel = d[2];
+        if ((d[0] & 0xf0) === 0x90 && vel && drumOf(note) !== 'splash') hit(DRUM_HE[padOf(note)] || DRUM_HE[drumOf(note)] || ''); stats(); })
     : audio.onOnset(() => hit(''));
+  stats();
   const heard = await new Promise(res => { onDone = () => { clearTimeout(t); res(true); }; const t = setTimeout(() => res(false), kit ? 30000 : 12000); });
   const pass = async () => { off(); mood('cheer'); audio.sfx('soft'); $('#ckMsg').textContent = 'שומע אותך מצוין ✓'; $('#ckBtns').hidden = true; await say('שומע אותך מצוין!'); mood(null); return 'ok'; };
   if (heard) return pass();
