@@ -30,7 +30,7 @@ export function rowsNotation(item, { steps = 8, hand = null, noSticking = false 
 const r1 = x => Math.round(x * 10) / 10;
 
 // bar: { sub, slots: [{ hand?, acc?, drums: ['snare' | 'hat' | 'kick' | 'tom'] } | null] }
-export function notationSVG(bar, { showCount = true, showSticking = true } = {}) {
+export function notationSVG(bar, { showCount = true, showSticking = true, repeat = true } = {}) {
   if (bar.noSticking) showSticking = false;
   const { sub, slots } = bar, n = slots.length, sp = BEAT / sub;
   const W = LEFT + 4 * BEAT + RIGHT, x0 = LEFT + sp / 2 - 6;
@@ -43,8 +43,10 @@ export function notationSVG(bar, { showCount = true, showSticking = true } = {})
   parts.push(`<text class="ts" x="38" y="${TOP + GAP * 1.82}">4</text><text class="ts" x="38" y="${TOP + GAP * 3.82}">4</text>`);
   // closing bar: it loops, so a repeat sign
   const xe = W - 6;
-  parts.push(`<circle class="ink" cx="${xe - 13}" cy="${TOP + GAP * 1.5}" r="2"/><circle class="ink" cx="${xe - 13}" cy="${TOP + GAP * 2.5}" r="2"/>`);
-  parts.push(`<rect class="ink" x="${xe - 8}" y="${TOP}" width="1.4" height="${GAP * 4}"/><rect class="ink" x="${xe - 4}" y="${TOP}" width="4" height="${GAP * 4}"/>`);
+  if (repeat) {
+    parts.push(`<circle class="ink" cx="${xe - 13}" cy="${TOP + GAP * 1.5}" r="2"/><circle class="ink" cx="${xe - 13}" cy="${TOP + GAP * 2.5}" r="2"/>`);
+    parts.push(`<rect class="ink" x="${xe - 8}" y="${TOP}" width="1.4" height="${GAP * 4}"/><rect class="ink" x="${xe - 4}" y="${TOP}" width="4" height="${GAP * 4}"/>`);
+  } else parts.push(`<rect class="ink" x="${xe - 2}" y="${TOP}" width="1.4" height="${GAP * 4}"/>`); // a plain bar line: the song goes on
 
   const stems = [];
   slots.forEach((s, k) => {
@@ -115,4 +117,16 @@ export function markNote(root, k) {
   nts.forEach(e => e.classList.remove('on'));
   if (k == null || k < 0) return;
   const el = nts[k % nts.length]; if (el) el.classList.add('on');
+}
+
+// One bar of a song chart as notation: its drum rows over 16 steps, written in quarters, 8ths or 16ths,
+// whichever is the plainest that holds every note. A bar with no drums comes out as rests.
+export function songBarNotation(rows) {
+  const on = Object.values(rows).flat();
+  const sub = on.every(k => k % 4 === 0) ? 1 : on.every(k => k % 2 === 0) ? 2 : 4, step = 4 / sub;
+  const order = ['crash', 'ride', 'hat', 'snare', 'tom1', 'tom2', 'tom3', 'kick'];
+  return { sub, noSticking: true, slots: Array.from({ length: 4 * sub }, (_, j) => {
+    const drums = order.filter(d => rows[d] && rows[d].includes(j * step));
+    return drums.length ? { drums } : null;
+  }) };
 }

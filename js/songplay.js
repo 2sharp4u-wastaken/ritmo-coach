@@ -9,6 +9,7 @@ import { calibrationFlow, ensureMic, applyCalib, micErrorHTML, btSlotHTML, fillB
 import { STYLE_BY_ID, Player } from './backing.js';
 import { SONGS, SONG_BY_ID, songBars, rowList, songRound, groupSongs, ROW_ORDER, ROW_NAMES } from './songs.js';
 import { songEditor, exportSongs, importSongs, ownFile } from './songedit.js';
+import { notationSVG, songBarNotation, markNote } from './notation.js';
 
 const SPEEDS = [60, 75, 90, 100];
 let BAR_W = 196; // wider bars on the big chart (playing with a recording)
@@ -112,7 +113,8 @@ function songScreen(p, song, onExit, result = null, ctx = null) {
     <div class="row"><button class="iconbtn" id="back" aria-label="כל השירים">→</button><h2 class="grow">${esc(song.title)}</h2>${starsHTML(st.stars)}</div>
     ${coachHTML('')}
     <div class="stagecard">
-      <div class="hwinfo"><span>${rec ? `🎧 ${esc(rec.name)}` : `${style ? `${style.icon} ${esc(style.name)}` : ''} · ${esc(song.credit || '')}`}</span><span class="tnum" id="bpmLbl">🥁 ${bpmNow()}</span></div>
+      <div class="hwinfo"><span>${rec ? `🎧 ${esc(rec.name)}` : `${style ? `${style.icon} ${esc(style.name)}` : ''} · ${esc(song.credit || '')}`}</span><span class="tnum"><button class="chip ntntog" id="ntnTog" aria-pressed="${ntnOn(p)}">🎼 ${ntnOn(p) ? 'להסתיר תווים' : 'להראות תווים'}</button> <span id="bpmLbl">🥁 ${bpmNow()}</span></span></div>
+      ${ntnOn(p) ? '<div class="notation songntn" id="sNtn" dir="ltr"><div class="ntnpair"><div class="ntnbar" id="ntnA"></div><div class="ntnbar next" id="ntnB"></div></div></div>' : ''}
       <div class="lane${rec ? ' big' : ''}" id="lane" dir="ltr"><div class="laneIn" id="laneIn" style="width:${bars.length * BAR_W + 40}px">${laneHTML(bars, !!rec)}<div class="lhead" id="lhead"></div></div></div>
       ${rec ? legendHTML(bars) : ''}
       <div class="bigcount tnum" id="bigcount" aria-hidden="true"></div>
@@ -131,11 +133,13 @@ function songScreen(p, song, onExit, result = null, ctx = null) {
     </div>
     <div class="row" style="justify-content:center" id="ctl"><button class="btn" id="listen">🔊 להקשיב</button><button class="btn primary huge" id="play">${result ? 'עוד פעם' : 'לנגן!'}</button></div>`);
   if (result) requestAnimationFrame(() => { const f = $('#ringFg'); if (f) f.style.strokeDashoffset = 2 * Math.PI * 52 * (1 - result.m.score / 100); });
+  ntnState = ntnOn(p) ? { bars, shown: -1 } : null;
   const [f0] = range(); placeHead(f0, 0);
   fillBtSlot();
   if (result && result.m.marks) result.m.marks.forEach(x => markCell(x, x.j));
   const refresh = () => { stop(); songScreen(p, song, onExit, result, ctx); };
   $$('[data-sec]').forEach(b => b.onclick = () => { set.sec = +b.dataset.sec; store.save(); refresh(); });
+  $('#ntnTog').onclick = () => { p.settings.notation = !ntnOn(p); store.save(); refresh(); };
   $$('[data-lvl]').forEach(b => b.onclick = () => { const next = fam.songs.find(x => x.id === b.dataset.lvl); if (!next || next.id === song.id) return; stop(); songScreen(p, next, onExit, null, ctx); });
   $$('[data-speed]').forEach(b => b.onclick = () => { set.speed = +b.dataset.speed; store.save(); refresh(); });
   if ($('#melody')) $('#melody').onchange = e => { set.melody = e.target.checked; store.save(); };
@@ -189,7 +193,24 @@ function songScreen(p, song, onExit, result = null, ctx = null) {
 
 // a judged hit on the chart; after the take the marks stay, so mistakes can be found
 function markCell(n, j) { const e = document.querySelector(`#laneIn .sngbar[data-b="${n.bar}"] i[data-col="${n.col}"]${n.row ? `[data-row="${n.row}"]` : ''}`); if (e) e.dataset.j = j; }
+// the notation panel: the bar being played (its note lit) and the next one, to read ahead
+const ntnOn = p => p.settings.notation !== false;
+let ntnState = null;
+function placeNtn(bar, frac) {
+  const st = ntnState, A = $('#ntnA'), B = $('#ntnB'); if (!st || !A || !B) return;
+  const bars = st.bars;
+  if (st.shown !== bar) {
+    st.shown = bar;
+    const cap = i => { const b = bars[i]; return `<div class="ntncap"><b>${b.first ? esc(b.name) : ''}</b><small class="tnum">${i + 1}</small></div>`; };
+    A.innerHTML = cap(bar) + notationSVG(songBarNotation(bars[bar].rows), { repeat: false });
+    B.innerHTML = bar + 1 < bars.length ? cap(bar + 1) + notationSVG(songBarNotation(bars[bar + 1].rows), { repeat: false }) : '';
+    st.n = songBarNotation(bars[bar].rows).slots.length; st.lit = -1;
+  }
+  const k = frac > 0 ? Math.min(st.n - 1, Math.floor(frac * st.n + 0.15)) : -1;
+  if (k !== st.lit) { st.lit = k; markNote(A, k); }
+}
 function placeHead(bar, frac) {
+  placeNtn(bar, frac);
   const lane = $('#lane'), h = $('#lhead'); if (!lane || !h) return;
   const x = 20 + (bar + frac) * BAR_W;
   h.style.transform = `translateX(${x}px)`;

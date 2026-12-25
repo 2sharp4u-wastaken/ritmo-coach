@@ -36,3 +36,14 @@ test('16th notes get two beams per beat, accents get a mark', () => {
 test('quarter notes have no beams', () => {
   assert.equal(count(notationSVG(skillBar(SKILL_BY_ID.r4)), /height="3.6"/g), 0);
 });
+
+test('a song bar becomes notation in the plainest note values that hold it', async () => {
+  const { songBarNotation, notationSVG } = await import('../js/notation.js');
+  const q = songBarNotation({ hat: [0, 4, 8, 12], snare: [4, 12], kick: [0, 8] });
+  assert.equal(q.sub, 1); assert.deepEqual(q.slots[1].drums, ['hat', 'snare']);
+  const e = songBarNotation({ crash: [0], hat: [2, 4, 6, 8, 10, 12, 14], snare: [4, 12], kick: [0, 8] });
+  assert.equal(e.sub, 2); assert.deepEqual(e.slots[0].drums, ['crash', 'kick']);
+  assert.equal(songBarNotation({ snare: [12, 13, 14, 15] }).sub, 4);
+  const rest = songBarNotation({}); assert.ok(rest.slots.every(x => x === null));
+  assert.ok(!/<circle/.test(notationSVG(q, { repeat: false })));
+});
