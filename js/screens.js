@@ -6,7 +6,7 @@ import { planSession, targetOf, startOf } from './coach.js';
 import { TIPS } from './grader.js';
 import * as store from './store.js';
 import { render, coachHTML, say, mood, $, $$, esc, toast, setMirror, confirmBox, setVoice, hasHebrewVoice, hebrewVoices, voiceChoiceName, chooseVoice, voiceTest, stickHTML } from './ui.js';
-import { calibrationFlow, ensureMic, micErrorHTML, guidedCheck } from './calib.js';
+import { calibrationFlow, ensureMic, micErrorHTML, guidedCheck, kitDiag } from './calib.js';
 import { device } from './device.js';
 import { runSession, STEP_ICON, STEP_NAME } from './session.js';
 import { BEATS, BEAT_BY_ID, beatState, beatsMenu, ROCK, openItem } from './beats.js';
@@ -56,6 +56,12 @@ export function route() {
   mirror(p);
   if (!store.all().length) return onboarding();
   if (!p) return picker();
+  // ?setup in the address starts the active drummer's setup again (a way out when setup got stuck)
+  if (new URLSearchParams(location.search).has('setup')) {
+    const q = new URLSearchParams(location.search); q.delete('setup');
+    window.history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+    return redoSetup(p);
+  }
   // drummers set up before these options: ask once (the kit's setup is asked once per device)
   if (p.onboarded && p.settings.lefty == null) return askHand(p).then(route);
   if (p.onboarded && p.settings.surface === 'kit' && !store.kitSide()) return askKit().then(route);
@@ -98,8 +104,36 @@ function picker() {
 }
 
 // ---------- onboarding ----------
-async function onboarding(existing, backTo = null) {
-  wizardCancel(store.all().some(x => x.onboarded && x.id !== existing?.id), backTo);
+// What the drummer plays on, which hand leads, and headphones: asked on a first setup and again when setup restarts.
+async function askEquipment(name) {
+  const surface = await choose(`על מה אתה מתופף, ${name}?`, [
+    ['pad', '🥁', 'פד אימון', 'המקל קופץ בחזרה'],
+    ['pillow', '🛋️', 'כרית או ספר', 'המקל לא קופץ, מחזק ידיים'],
+    ['drums', '🪘', 'תופים אקוסטיים', 'מערכת תופים אמיתית, המיקרופון שומע אותה'],
+    ['kit', '🎛️', 'תופים חשמליים', 'מחוברים למחשב בכבל USB'],
+  ], 'על מה אתה מתופף?');
+  const lefty = (await choose(`${name}, איך אתה מתופף?`, HAND_OPTS, 'ימני או שמאלי?', true)) === 'left';
+  // an electronic kit plays into its own headphones and doesn't need the mic
+  const headphones = surface === 'kit' ? false : (await choose('יש אוזניות?', [
+    ['no', '🔈', 'בלי אוזניות', 'הטיק-טק מהרמקול'],
+    ['yes', '🎧', 'עם אוזניות', 'מדויק יותר. עדיף עם חוט, לא בלוטות׳'],
+  ], 'יש לך אוזניות? עם אוזניות אני שומע אותך יותר טוב.')) === 'yes';
+  return { surface, lefty, headphones };
+}
+
+// Starts setup again for a drummer who already has one (from the parents' area, the connect screen, or ?setup):
+// the equipment questions, the kit layout, connecting and calibrating. Name, stars and progress stay.
+export async function redoSetup(p) {
+  p.onboarded = false; store.save();
+  const eq = await askEquipment(p.name);
+  Object.assign(p.settings, eq); store.save();
+  if (eq.surface === 'kit') await askKit(); // ask the kit's layout again too: it may be what was wrong
+  mirror(p);
+  return onboarding(p, null, { redone: true });
+}
+
+async function onboarding(existing, backTo = null, { redone = false } = {}) {
+  wizardCancel(!redone && store.all().some(x => x.onboarded && x.id !== existing?.id), backTo);
   const draft = existing ? null : { name: '', avatar: AVATARS[0], surface: 'pad', headphones: false };
   // 1. hello (first gesture unlocks audio and speech)
   if (!existing) {
@@ -123,22 +157,9 @@ async function onboarding(existing, backTo = null) {
     // 2b. what the drummer wants, and what music they like (the goal sets the daily session length)
     draft.goal = await choose(`${draft.name}, למה אתה רוצה לתופף?`, GOAL_OPTS, 'למה אתה רוצה לתופף?');
     draft.music = await choose('איזו מוזיקה אתה הכי אוהב?', MUSIC_OPTS, 'איזו מוזיקה אתה הכי אוהב?');
-    // 3. surface
-    draft.surface = await choose(`על מה אתה מתופף, ${draft.name}?`, [
-      ['pad', '🥁', 'פד אימון', 'המקל קופץ בחזרה'],
-      ['pillow', '🛋️', 'כרית או ספר', 'המקל לא קופץ, מחזק ידיים'],
-      ['drums', '🪘', 'תופים אקוסטיים', 'מערכת תופים אמיתית, המיקרופון שומע אותה'],
-      ['kit', '🎛️', 'תופים חשמליים', 'מחוברים למחשב בכבל USB'],
-    ], 'על מה אתה מתופף?');
-    // 3b. right- or left-handed
-    draft.lefty = (await choose(`${draft.name}, איך אתה מתופף?`, HAND_OPTS, 'ימני או שמאלי?', true)) === 'left';
-    // 4. headphones (an electronic kit plays into its own headphones and doesn't need the mic)
-    draft.headphones = draft.surface === 'kit' ? false : (await choose('יש אוזניות?', [
-      ['no', '🔈', 'בלי אוזניות', 'הטיק-טק מהרמקול'],
-      ['yes', '🎧', 'עם אוזניות', 'מדויק יותר. עדיף עם חוט, לא בלוטות׳'],
-    ], 'יש לך אוזניות? עם אוזניות אני שומע אותך יותר טוב.')) === 'yes';
+    Object.assign(draft, await askEquipment(draft.name));
     existing = store.create(draft.name, draft.avatar);
-    existing.settings.surface = draft.surface; existing.settings.headphones = draft.headphones; existing.settings.lefty = draft.lefty;
+    Object.assign(existing.settings, { surface: draft.surface, headphones: draft.headphones, lefty: draft.lefty });
     existing.settings.goal = draft.goal; existing.settings.music = draft.music; existing.settings.sessionMin = GOAL_MIN[draft.goal] || 10; store.save();
     if (draft.surface === 'kit' && !store.kitSide()) await askKit();
     mirror(existing);
@@ -150,18 +171,22 @@ async function onboarding(existing, backTo = null) {
     ${kit ? `<div class="card col"><h3>להורים: חיבור התופים</h3>
     <p>חברו את מודול התופים למחשב בכבל USB והדליקו אותו. ריתמו מקבל מהתופים כל מכה: איזה תוף, מתי ובאיזו עוצמה. לא צריך מיקרופון ולא כיול.</p>
     <p class="muted small">עובד ב-Chrome או Edge במחשב (Mac או Windows). הדפדפן יבקש אישור ל"מכשירי MIDI".</p>
-    <div id="micErr"></div><div class="row"><button class="btn primary" id="mic">חיבור לתופים</button><button class="btn quiet" id="toMic" hidden>מיקרופון במקום</button></div></div>` : `<div class="card col"><h3>להורים: גישה למיקרופון</h3>
+    <div id="micErr"></div><div class="row"><button class="btn primary" id="mic">חיבור לתופים</button><button class="btn quiet" id="toMic" hidden>מיקרופון במקום</button></div></div><div id="kitDiag"></div>` : `<div class="card col"><h3>להורים: גישה למיקרופון</h3>
     <p>ריתמו מקשיב למכות דרך המיקרופון כדי לבדוק דיוק, יציבות ועוצמה. הצליל מעובד רק במכשיר הזה ולא נשמר או נשלח לשום מקום.</p>
     <p class="muted small">הדפדפן יבקש אישור. אחר כך נעשה כיול קצר של דקה. <a href="privacy.html" target="_blank" rel="noopener">מה ריתמו שומר</a></p>
-    <div id="micErr"></div><div><button class="btn primary" id="mic">אפשר מיקרופון</button></div></div>`}`);
+    <div id="micErr"></div><div><button class="btn primary" id="mic">אפשר מיקרופון</button></div></div>`}
+    <div class="row" style="justify-content:center"><button class="btn quiet" id="redo">🔁 להתחיל את ההגדרה מחדש</button></div>`);
   say('עכשיו צריך עזרה קטנה מאבא או אמא, כדי שאוכל לשמוע אותך.');
+  let diagOff = null;
   for (;;) {
-    const a = await new Promise(r => { $('#mic').onclick = () => r('mic'); if ($('#toMic')) $('#toMic').onclick = () => r('toMic'); });
-    if (a === 'toMic') { p.settings.surface = 'pad'; store.save(); return onboarding(p, backTo); }
+    const a = await new Promise(r => { $('#mic').onclick = () => r('mic'); if ($('#toMic')) $('#toMic').onclick = () => r('toMic'); $('#redo').onclick = () => r('redo'); });
+    if (a === 'redo') { if (diagOff) diagOff(); return redoSetup(p); }
+    if (a === 'toMic') { if (diagOff) diagOff(); p.settings.surface = 'pad'; store.save(); return onboarding(p, backTo, { redone }); }
     const r = await ensureMic(p);
-    if (r.ok) break;
+    if (r.ok) { if (diagOff) diagOff(); break; }
     $('#micErr').innerHTML = micErrorHTML(r.reason);
     if ($('#toMic')) $('#toMic').hidden = false; // a kit that won't connect: the microphone works on any device
+    if (kit) { if (diagOff) diagOff(); diagOff = await kitDiag($('#kitDiag')); }
   }
   await calibrationFlow(p);
   for (;;) {
@@ -508,7 +533,7 @@ function settings(p, el) {
         <div class="row"><b class="small">באימון התיפוף:</b>${seg('kitHands', [['split', 'יד אחת על טום, השנייה על סנר'], ['snare', 'הכל על הסנר']])}</div>
         <p class="muted small">"טום וסנר": כל יד על התוף שבצד שלה, ריתמו יודע איזו יד הכתה ובודק שהידיים לא מתחלפות. "הכל על הסנר": כמו על פד, בלי בדיקת ידיים.</p>
         <div class="row"><button class="btn" id="kitTest">🎛️ בדיקת תופים</button><span class="small" id="kitName"></span></div>
-        <div class="kitlog" id="kitLog"></div></div>` : ''}
+        <div class="kitlog" id="kitLog"></div><div id="kitDiag"></div></div>` : ''}
       <div class="setrow"><span class="lbl"><b>שיעורים ופסים</b><br><span class="muted small">"הכל פתוח" פותח את כל שיעורי הקריאה ופסי הרודימנטים, בלי לחכות לכוכבים. טוב לניסיון</span></span>${seg('openAll', [[false, 'לפי הסדר'], [true, 'הכל פתוח']])}</div>
       <div class="setrow"><span class="lbl"><b>אוזניות</b><br><span class="muted small">עם אוזניות: צלילי עזרה בתחילת שלב, אין סינון טיק-טק. אוזניות או רמקול בלוטות׳ מאחרים את הצליל: עדיף עם חוט, או לכייל מחדש</span></span>${seg('headphones', [[false, 'בלי'], [true, 'עם']])}</div>
       <div class="setrow"><span class="lbl"><b>עוצמת טיק-טק</b></span><input type="range" id="vol" min="0.2" max="1" step="0.05" value="${S.volume}" style="flex:1;min-width:150px"></div>
@@ -520,7 +545,9 @@ function settings(p, el) {
       ${S.surface === 'kit' ? '<p class="small">תופים חשמליים: אין צורך בכיול.</p>' : `<div><button class="btn" id="recal">כיול מחדש (${SURFACE_HE[S.surface]})</button></div>`}</div>
     <div class="card col"><h3>מתופפים</h3>
       <div class="row"><label for="rn" class="small">שם:</label><input id="rn" class="field" style="font-size:18px;max-width:220px;padding:8px 12px" value="${esc(p.name)}"><button class="btn" id="saveName">שמירה</button></div>
-      <div class="row"><button class="btn" id="addKid">➕ הוספת מתופף</button><button class="btn" id="switch">החלפת מתופף</button></div></div>
+      <div class="row"><button class="btn" id="addKid">➕ הוספת מתופף</button><button class="btn" id="switch">החלפת מתופף</button></div>
+      <div class="row"><button class="btn" id="redoSetup">🔁 הגדרה מחדש ל${esc(p.name)}</button></div>
+      <p class="muted small">שואל שוב על מה מתופפים, ימני או שמאלי, אוזניות וסידור התופים, ואז מתחבר ומכייל מחדש. הכוכבים וההתקדמות נשמרים.</p></div>
     <div class="card col"><h3>סיסמת הורים</h3>
       <div class="row"><input id="np" class="field" type="password" autocomplete="new-password" placeholder="סיסמה חדשה" aria-label="סיסמה חדשה" style="font-size:18px;max-width:220px;padding:8px 12px"><button class="btn" id="savePass">החלפת סיסמה</button></div></div>
     <div class="card col"><h3>גיבוי</h3><p class="muted small">ההתקדמות נשמרת בדפדפן של המכשיר הזה. לגיבוי או להעברה למכשיר אחר:</p>
@@ -537,6 +564,7 @@ function settings(p, el) {
   $('#checkUpd').onclick = async () => { const v = await newerVersion(); if (v) showUpdateBar(v); else toast(location.protocol === 'file:' ? 'בקובץ מהמחשב אין בדיקת עדכונים' : 'זו הגרסה העדכנית ✓'); };
   if ($('#kitTest')) $('#kitTest').onclick = async () => {
     const r = await audio.startMidi();
+    kitDiag($('#kitDiag')); // what the browser sees, whether or not it connected
     if (!r.ok) { $('#kitName').innerHTML = micErrorHTML(r.reason); return; }
     $('#kitName').textContent = '✓ מחובר: ' + r.names.join(', ');
     const log = $('#kitLog'); if (kitOff) kitOff();
@@ -551,6 +579,7 @@ function settings(p, el) {
   $('#savePass').onclick = async () => { const v = $('#np').value; if (v.length < 4) return toast('לפחות 4 תווים'); await store.setParentPass(v); $('#np').value = ''; toast('הסיסמה הוחלפה'); };
   $('#addKid').onclick = () => { const back = store.active()?.id ?? p.id; viewId = null; store.setActive(null); onboarding(undefined, back); };
   $('#switch').onclick = () => { viewId = null; store.setActive(null); picker(); };
+  $('#redoSetup').onclick = async () => { if (await confirmBox(`להתחיל את ההגדרה של ${p.name} מחדש? ההתקדמות נשמרת.`, 'להתחיל מחדש')) { viewId = null; store.setActive(p.id); await audio.init(); redoSetup(p); } };
   $('#exp').onclick = () => { const blob = new Blob([store.exportAll()], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ritmo-backup-${store.dayKey()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   $('#imp').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { store.importAll(await f.text()); toast('הגיבוי נטען'); route(); } catch (err) { toast('הקובץ לא תקין'); } };
   $('#reset').onclick = async () => { if (await confirmBox(`לאפס את כל ההתקדמות של ${p.name}? הכיול וההגדרות יישמרו.`, 'לאפס')) { store.resetProgress(p); toast('אופס'); parents('overview'); } };

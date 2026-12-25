@@ -96,13 +96,20 @@ class Engine {
       if (!navigator.requestMIDIAccess) return { ok: false, reason: 'nomidi' };
       if (!window.isSecureContext) return { ok: false, reason: 'insecure' };
       try { this.midi = await navigator.requestMIDIAccess(); } catch (e) { return { ok: false, reason: 'mididenied' }; }
-      const hook = () => { this.midiInputs = [...this.midi.inputs.values()]; this.midiInputs.forEach(i => { i.onmidimessage = e => this._midiMsg(e); }); };
+      this.rawHandlers = this.rawHandlers || new Set();
+      const hook = () => { this.midiInputs = [...this.midi.inputs.values()]; this.midiInputs.forEach(i => { i.onmidimessage = e => { this.rawHandlers.forEach(h => h(e.data, i.name)); this._midiMsg(e); }; }); };
       hook(); this.midi.onstatechange = hook;
     }
     this.midiInputs = [...this.midi.inputs.values()];
     if (!this.midiInputs.length) return { ok: false, reason: 'nokit' };
-    return { ok: true, names: this.midiInputs.map(i => i.name) };
+    // Opening a port can fail when another program holds it (on Windows only one program at a time can use a MIDI
+    // device, e.g. BFD Player or a DAW); a port that opens is enough.
+    const opened = await Promise.all(this.midiInputs.map(i => (i.open ? i.open().then(() => true, () => false) : true)));
+    if (!opened.some(Boolean)) return { ok: false, reason: 'midibusy', names: this.midiInputs.map(i => i.name) };
+    return { ok: true, names: this.midiInputs.filter((_, k) => opened[k]).map(i => i.name) };
   }
+  // every MIDI message from any input, before any filtering: for the parents' "what the browser sees" check
+  onRawMidi(fn) { this.rawHandlers = this.rawHandlers || new Set(); this.rawHandlers.add(fn); return () => this.rawHandlers.delete(fn); }
   midiNames() { return (this.midiInputs || []).filter(i => i.state !== 'disconnected').map(i => i.name); }
   useMic() { this.input = 'mic'; }
   // how late a hit on the kit lands after the click is scheduled: the speakers' delay, plus the module's few ms

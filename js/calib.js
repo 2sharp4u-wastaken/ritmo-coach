@@ -50,9 +50,58 @@ export function micErrorHTML(reason) {
     worklet: 'הדפדפן לא הצליח לטעון את מנוע ההאזנה. נסו לעדכן את הדפדפן.',
     nomidi: dev === 'desktop' ? 'הדפדפן הזה לא תומך בחיבור לתופים חשמליים (MIDI). פתחו את ריתמו ב-Chrome או Edge (Safari לא תומך).' : 'בטלפון ובטאבלט אי אפשר לחבר תופים חשמליים. פתחו את ריתמו ב-Chrome או Edge במחשב, או בחרו "מיקרופון במקום" והניחו את המכשיר ליד התופים.',
     mididenied: 'הגישה לתופים נחסמה. בהגדרות האתר (סמל המנעול ליד הכתובת) אפשרו "מכשירי MIDI" ורעננו את הדף.',
-    nokit: 'לא נמצאו תופים מחוברים. חברו את מודול ה-Alesis למחשב בכבל USB, הדליקו אותו, ולחצו "נסו שוב".',
+    nokit: 'הדפדפן לא רואה תופים. חברו את מודול התופים למחשב בכבל USB, הדליקו אותו, ולחצו שוב. אם המודול חובר אחרי שהדף נפתח, רעננו את הדף. תוכנה אחרת שרואה את התופים (למשל BFD Player) לא מספיקה: גם הדפדפן צריך לראות אותם.',
+    midibusy: 'הדפדפן רואה את התופים, אבל תוכנה אחרת תופסת אותם. ב-Windows רק תוכנה אחת יכולה להשתמש בתופים בכל רגע: סגרו את BFD Player (או כל תוכנת תופים אחרת), ולחצו שוב.',
   }[reason] || 'משהו השתבש עם המיקרופון.';
   return `<div class="notice err"><b>להורים:</b> ${esc(msg)}</div>`;
+}
+
+// ---------- what the browser sees of the electronic kit ----------
+// For parents when the kit won't connect: the browser, MIDI support and permission, every MIDI input with its state,
+// and every message that arrives (raw, before Ritmo filters it), so a screenshot shows where it breaks.
+function browserName() {
+  const ua = navigator.userAgent || '';
+  if (/Edg\//.test(ua)) return 'Edge'; if (/OPR\//.test(ua)) return 'Opera'; if (/Firefox\//.test(ua)) return 'Firefox';
+  if (/Chrome\//.test(ua)) return 'Chrome'; if (/Safari\//.test(ua)) return 'Safari'; return 'דפדפן לא מוכר';
+}
+function osName() {
+  const ua = navigator.userAgent || '';
+  return /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? (navigator.maxTouchPoints > 1 ? 'iPad' : 'Mac') : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Linux/.test(ua) ? 'Linux' : '';
+}
+const hex = d => [...d].map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+export function describeMidi(d) {
+  const st = d[0] & 0xf0, ch = (d[0] & 0x0f) + 1;
+  if (st === 0x90 && d[2]) return `מכה: תו ${d[1]}, עוצמה ${d[2]}, ערוץ ${ch}`;
+  if (st === 0x80 || st === 0x90) return `שחרור תו ${d[1]}`;
+  if (st === 0xa0) return `לחץ על תו ${d[1]} (aftertouch)`;
+  if (st === 0xb0) return `בקר ${d[1]} = ${d[2]}${d[1] === 4 ? ' (פדל היי-האט)' : ''}`;
+  if (d[0] === 0xf8 || d[0] === 0xfe) return 'שעון / סימן חיים';
+  return 'הודעה אחרת';
+}
+export async function kitDiag(el) {
+  if (!el) return () => {};
+  const perm = await (navigator.permissions ? navigator.permissions.query({ name: 'midi' }).then(x => x.state, () => '?') : Promise.resolve('?'));
+  const ins = audio.midi ? [...audio.midi.inputs.values()] : [];
+  const line = (k, v, ok) => `<div class="row small" style="gap:6px"><span>${ok === true ? '✓' : ok === false ? '✗' : '·'}</span><b>${k}:</b><span dir="ltr">${esc(String(v))}</span></div>`;
+  el.innerHTML = `<div class="card col kitdiag"><h3>🔎 מה הדפדפן רואה</h3>
+    ${line('דפדפן', `${browserName()} · ${osName()}`, ['Chrome', 'Edge', 'Opera'].includes(browserName()) && /Mac|Windows|Linux/.test(osName()))}
+    ${line('תמיכה ב-MIDI', navigator.requestMIDIAccess ? 'יש' : 'אין', !!navigator.requestMIDIAccess)}
+    ${line('אתר מאובטח', window.isSecureContext ? 'כן' : 'לא', window.isSecureContext)}
+    ${line('הרשאה למכשירי MIDI', { granted: 'אושרה', denied: 'נחסמה', prompt: 'עוד לא נשאלה' }[perm] || 'לא ידוע', perm === 'granted' ? true : perm === 'denied' ? false : null)}
+    ${line('מכשירי MIDI', ins.length ? ins.map(i => `${i.name}${i.manufacturer ? ` (${i.manufacturer})` : ''} · ${i.state === 'connected' ? 'מחובר' : 'מנותק'} · ${i.connection === 'open' ? 'פתוח' : i.connection === 'pending' ? 'ממתין' : 'סגור'}`).join(' | ') : 'אין', ins.length > 0)}
+    <p class="small"><b>הודעות שהגיעו:</b> <span class="tnum" id="kdN">0</span>. הכו על כמה תופים.</p>
+    <div class="kitlog" id="kdLog" dir="ltr"></div>
+    <p class="muted small">אם יש מכשיר אבל לא מגיעות הודעות: בדקו שהמודול שולח MIDI בכבל ה-USB (ולא רק אודיו), ושתוכנה אחרת לא תופסת אותו. צילום מסך של החלון הזה יעזור לנו להבין מה קורה.</p></div>`;
+  let n = 0;
+  const off = audio.onRawMidi((d, name) => {
+    if (!document.contains(el)) { off(); return; }
+    if (d[0] === 0xf8 || d[0] === 0xfe) return; // clock and keep-alive: too many to list
+    n++; const N = el.querySelector('#kdN'); if (N) N.textContent = n;
+    const log = el.querySelector('#kdLog'); if (!log) return;
+    log.insertAdjacentHTML('afterbegin', `<div><span class="tnum">${hex(d)}</span> <span class="muted">${esc(name)}</span> · <span dir="rtl">${esc(describeMidi(d))}</span></div>`);
+    while (log.children.length > 8) log.lastChild.remove();
+  });
+  return off;
 }
 
 // Opens the drummer's input: the electronic kit over MIDI, or the microphone.
@@ -101,7 +150,7 @@ export async function guidedCheck(p, need = 3) {
     <p>${kit ? 'תכה על כל תוף שתרצה, שלוש פעמים.' : `תכה ${need} מכות על ה${p.settings.surface === 'drums' ? 'סנר' : SURFACE_HE[p.settings.surface]}. כל מכה שאני שומע מדליקה עיגול.`}</p>
     <div class="hitdots" id="dots">${'<span></span>'.repeat(need)}</div><p class="small" id="ckDrum">&nbsp;</p>
     <p class="muted small" id="ckMsg">מקשיב...</p>
-    <div class="row" style="justify-content:center" id="ckBtns" hidden>${kit ? '' : '<button class="btn" id="ckRecal">כיול מחדש</button>'}<button class="btn" id="ckRetry">נסה שוב</button><button class="btn quiet" id="ckSkip">להמשיך בכל זאת</button></div></div>`);
+    <div class="row" style="justify-content:center" id="ckBtns" hidden>${kit ? '' : '<button class="btn" id="ckRecal">כיול מחדש</button>'}<button class="btn" id="ckRetry">נסה שוב</button><button class="btn quiet" id="ckSkip">להמשיך בכל זאת</button></div></div><div id="ckDiag"></div>`);
   say(kit ? 'בדיקה אחרונה: תכה על תוף שלוש פעמים.' : `בדיקה אחרונה: תכה ${need} מכות, ואני אראה לך שאני שומע.`);
   let n = 0;
   const heard = await new Promise(res => {
@@ -117,7 +166,9 @@ export async function guidedCheck(p, need = 3) {
   $('#ckBtns').hidden = false;
   await say(kit ? 'לא שמעתי את התופים. בדקו שהמודול דלוק ומחובר בכבל.' : 'לא שמעתי מספיק. אולי המיקרופון מכוסה, או שהמכשיר רחוק מדי.');
   if (!kit) $('#ckMsg').textContent += ' נסו לקרב את המכשיר, לבדוק שהמיקרופון לא מכוסה, או לכייל מחדש.';
+  const diagOff = kit ? await kitDiag($('#ckDiag')) : null; // the kit connected but no hits came: show what arrives
   const a = await new Promise(res => { $('#ckRetry').onclick = () => res('retry'); $('#ckSkip').onclick = () => res('skip'); if ($('#ckRecal')) $('#ckRecal').onclick = () => res('recal'); });
+  if (diagOff) diagOff();
   if (a === 'retry') return guidedCheck(p, need);
   return a;
 }

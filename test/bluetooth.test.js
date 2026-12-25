@@ -22,3 +22,10 @@ test('short line by default, warning only when Bluetooth is likely', async () =>
   assert.match(slot.innerHTML, /בלוטות׳/);
   audio.ctx = null;
 });
+
+test('kit check: MIDI messages are described in plain words', async () => {
+  const { describeMidi } = await import('../js/calib.js');
+  assert.match(describeMidi([0x99, 38, 100]), /^מכה: תו 38, עוצמה 100, ערוץ 10$/);
+  assert.match(describeMidi([0x89, 38, 0]), /שחרור/);
+  assert.match(describeMidi([0xb9, 4, 90]), /פדל/);
+});
