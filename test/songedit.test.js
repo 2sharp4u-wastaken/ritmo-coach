@@ -1,7 +1,7 @@
 // Written songs: validation catches what the editor must not save, and a valid one plays like the built-in songs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateSong, songBars, SONGS, chartPos, groupSongs, songFamily } from '../js/songs.js';
+import { validateSong, songBars, SONGS, chartPos, groupSongs, songFamily, onsetEnvelope, findSync, GROOVES } from '../js/songs.js';
 
 const ok = () => ({ id: 'my1', title: 'השיר שלנו', bpm: 96, style: 'rock', sections: [{ name: 'בית', bars: 4, chords: ['C', 'G', 'Am', 'F'], groove: 'beat8', fill: 'end2', crash: true }] });
 
@@ -40,4 +40,26 @@ test('levels of one written song group under one entry, in level order; other so
   assert.deepEqual(g[3].songs.map(s => s.id), ['myA', 'myB']);
   assert.equal(songFamily(mk('x', 'Rock - Level 3')).step, 3);
   assert.equal(groupSongs(SONGS).length, SONGS.length);
+});
+
+// a made-up recording: a soft pad, then drums (strong on the beat, soft on the 8ths) from `start` at `bpm`
+function fakeSong(bpm, start, dur = 60, rate = 22050) {
+  const s = new Float32Array(rate * dur); let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5);
+  for (let i = 0; i < s.length; i++) s[i] = 0.02 * Math.sin(i * 2 * Math.PI * 110 / rate) + 0.003 * rnd();
+  const beat = 60 / bpm, hit = (t, amp) => { const a = Math.round(t * rate); for (let j = 0; j < 2000 && a + j < s.length; j++) s[a + j] += amp * rnd() * Math.exp(-j / 400); };
+  for (let k = 0; start + k * beat / 2 < dur; k++) hit(start + k * beat / 2, k % 2 ? 0.2 : 0.6);
+  return { s, rate };
+}
+test('auto sync finds the recording\'s tempo and the time of its first bar', () => {
+  for (const [bpm, start, chartBpm] of [[80.4, 2.3, 80], [123.6, 0.71, 123], [79.2, 5.05, 80], [80, 0, 80]]) {
+    const { s, rate } = fakeSong(bpm, start), r = findSync(onsetEnvelope(s, rate), chartBpm);
+    assert.ok(Math.abs(r.bpm - bpm) < 0.05, `bpm ${r.bpm} vs ${bpm}`);
+    assert.ok(Math.abs(r.offset - start) < 0.03, `offset ${r.offset} vs ${start}`);
+  }
+});
+test('a silent groove keeps bars without drums in a chart', () => {
+  const s = { ...ok(), sections: [{ name: 'שקט', bars: 3, chords: ['C'], groove: 'rest' }] };
+  assert.deepEqual(validateSong(s), []);
+  const b = songBars(s); assert.equal(b.length, 3); assert.equal(Object.keys(b[0].rows).length, 0);
+  assert.ok(GROOVES.rest);
 });

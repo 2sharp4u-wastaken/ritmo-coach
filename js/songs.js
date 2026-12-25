@@ -22,6 +22,7 @@ export const GROOVES = {
   bossa:    P({ hat: 'x-x-x-x-x-x-x-x-', snare: 'x--x--x---x--x--', kick: 'x-------x-------' }),
   reggae:   P({ hat: 'x-x-x-x-x-x-x-x-', snare: '--------x-------', kick: '--------x-------' }),
   intro:    P({ hat: 'x-x-x-x-x-x-x-x-', kick: 'x-------x-------' }),
+  rest:     {}, // the drums are silent (keeps a chart in step with a recording)
 };
 export const FILLS = {
   end2:   P({ hat: 'x-x-x-x-x-x-----', snare: '----x-------x-x-', kick: 'x-------x-------' }),
@@ -200,4 +201,62 @@ export function groupSongs(list) {
   list.forEach(s => { const f = songFamily(s); if (!by[f.key]) out.push(by[f.key] = { key: f.key, name: f.name, songs: [] }); by[f.key].songs.push({ song: s, step: f.step }); });
   out.forEach(g => { g.songs.sort((a, b) => a.step - b.step); g.steps = g.songs.map(x => x.step); g.songs = g.songs.map(x => x.song); });
   return out;
+}
+
+// ---------- lining a chart up with a recording ----------
+// Onset strength of a mono recording: rises in loudness, one value per `hop` seconds.
+export function onsetEnvelope(samples, rate, hop = 0.01) {
+  const n = Math.max(1, Math.round(rate * hop)), frames = Math.floor(samples.length / n), env = new Float32Array(frames), energy = new Float32Array(frames);
+  let prev = 0;
+  for (let i = 0; i < frames; i++) {
+    let e = 0, last = 0;
+    // a first difference favours drums' attacks over sustained bass and pads
+    for (let j = i * n, end = j + n; j < end; j++) { const d = samples[j] - last; last = samples[j]; e += d * d; }
+    const le = Math.log(1e-9 + e / n); energy[i] = e;
+    env[i] = i ? Math.max(0, le - prev) : 0; prev = le;
+  }
+  return { env, energy, hop: n / rate };
+}
+// The tempo (searched within ±3% of the chart's) and the time of the chart's first bar in the recording:
+// the beat grid that best lands on the attacks, snapped to the first attack the drums could start on.
+export function findSync({ env, energy, hop }, bpm) {
+  if (!env.length) return null;
+  let best = { score: -1, bpm, phase: 0 };
+  const lastT = env.length * hop;
+  for (let b = bpm * 0.97; b <= bpm * 1.03 + 1e-9; b += bpm * 0.0005) {
+    const beat = 60 / b;
+    for (let ph = 0; ph < beat; ph += hop) {
+      let s = 0, c = 0;
+      for (let t = ph; t < lastT; t += beat) { const i = Math.round(t / hop); s += env[i] + 0.5 * ((env[i - 1] || 0) + (env[i + 1] || 0)); c++; }
+      if (c && s / c > best.score) best = { score: s / c, bpm: b, phase: ph };
+    }
+  }
+  // refine: the strongest attack near each grid beat, then a straight line through them (beat length and phase)
+  let beat = 60 / best.bpm, phase = best.phase;
+  for (let pass = 0; pass < 2; pass++) {
+    const pts = [], w = Math.max(1, Math.round(beat / 8 / hop));
+    let peakMax = 0; for (const v of env) peakMax = Math.max(peakMax, v);
+    for (let k = 0; phase + k * beat < lastT; k++) {
+      const c = Math.round((phase + k * beat) / hop); let bi = -1, bv = 0;
+      for (let i = Math.max(1, c - w); i <= Math.min(env.length - 2, c + w); i++) if (env[i] > bv) { bv = env[i]; bi = i; }
+      if (bi >= 0 && bv > peakMax * 0.25) {
+        // centre of the peak from its neighbours (sub-frame)
+        const a = env[bi - 1], b = env[bi], d = env[bi + 1], den = a - 2 * b + d, off = den ? 0.5 * (a - d) / den : 0;
+        pts.push([k, (bi + Math.max(-0.5, Math.min(0.5, off))) * hop]);
+      }
+    }
+    if (pts.length < 8) break;
+    const m = pts.length, sk = pts.reduce((x, q) => x + q[0], 0), st = pts.reduce((x, q) => x + q[1], 0);
+    const skk = pts.reduce((x, q) => x + q[0] * q[0], 0), skt = pts.reduce((x, q) => x + q[0] * q[1], 0);
+    const nb = (m * skt - sk * st) / (m * skk - sk * sk), np = (st - nb * sk) / m;
+    if (!(nb > 0) || Math.abs(nb - beat) > beat * 0.03) break;
+    beat = nb; phase = ((np % beat) + beat) % beat;
+  }
+  best = { ...best, bpm: 60 / beat, phase };
+  // the first strong attack: louder than a fifth of the song's loud parts
+  const sorted = Array.from(energy).sort((a, c) => a - c), loud = sorted[Math.floor(sorted.length * 0.9)] || 0;
+  let first = energy.findIndex(e => e > loud * 0.2); if (first < 0) first = 0;
+  const t0 = first * hop;
+  let off = best.phase + Math.round((t0 - best.phase) / beat) * beat; if (off < -0.05) off += beat;
+  return { bpm: Math.round(best.bpm * 100) / 100, offset: Math.max(0, Math.round(off * 100) / 100), firstSound: Math.round(t0 * 100) / 100 };
 }

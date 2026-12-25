@@ -6,11 +6,11 @@ import * as store from './store.js';
 import { render, coachHTML, say, $, $$, esc, toast, keepAwake, stopSpeaking, confirmBox } from './ui.js';
 import { btSlotHTML, fillBtSlot } from './calib.js';
 import { STYLES, STYLE_BY_ID } from './backing.js';
-import { GROOVES, FILLS, SONGS, validateSong, rowList, songBars, chartPos } from './songs.js';
+import { GROOVES, FILLS, SONGS, validateSong, rowList, songBars, chartPos, onsetEnvelope, findSync } from './songs.js';
 import { tapTempo } from './tempo.js';
 import { COUNTS16 } from './lineardata.js';
 
-export const GROOVE_HE = { quarters: 'רבעים (הכי קל)', beat8: 'מקצב רוק בשמיניות', beat8b: 'רוק עם בס נוסף', chorus: 'פזמון על הרייד', disco: 'דיסקו', shuffle: 'שאפל', bossa: 'בוסה נובה', reggae: 'רגאיי', intro: 'פתיחה: היי-האט ובס' };
+export const GROOVE_HE = { quarters: 'רבעים (הכי קל)', beat8: 'מקצב רוק בשמיניות', beat8b: 'רוק עם בס נוסף', chorus: 'פזמון על הרייד', disco: 'דיסקו', shuffle: 'שאפל', bossa: 'בוסה נובה', reggae: 'רגאיי', intro: 'פתיחה: היי-האט ובס', rest: 'שקט: בלי תופים' };
 export const FILL_HE = { '': 'בלי פיל', end2: 'שתי מכות סנר בסוף', snare4: 'סנר בשתי הפעמות האחרונות', toms: 'סנר וטומים', roll16: 'שש-עשרה בסוף', stop: 'עצירה על קראש' };
 
 const blank = () => ({ id: 'my' + Date.now().toString(36), title: '', credit: 'שיר שכתבנו בבית', style: 'rock', bpm: 96, level: 1,
@@ -96,7 +96,7 @@ function chartLane(bars) {
 }
 export async function ownFile(p, back) {
   const set = p.settings.ownFile || (p.settings.ownFile = { bpm: 100, offset: 0, groove: 'beat8', click: true });
-  set.offsets = set.offsets || {}; if (set.chart === undefined) set.chart = '';
+  set.offsets = set.offsets || {}; set.bpms = set.bpms || {}; if (set.chart === undefined) set.chart = '';
   const charts = [...SONGS, ...store.customSongs()];
   if (set.chart && !charts.some(s => s.id === set.chart)) set.chart = '';
   let buf = null, name = '', src = null, startT = 0, timer = 0, raf = 0, taps = [], chart = null, bars = [];
@@ -109,13 +109,14 @@ export async function ownFile(p, back) {
       ${btSlotHTML()}
       <label class="col small">מה להציג<select class="field" id="chart"><option value="">מקצב אחד שחוזר</option>${charts.map(s => `<option value="${esc(s.id)}" ${s.id === set.chart ? 'selected' : ''}>🎼 ${esc(s.title)}</option>`).join('')}</select></label>
       <div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">
-        <label class="col small">מהירות השיר<input class="field tnum" id="bpm" type="number" min="40" max="220" value="${set.bpm}" style="width:90px"></label>
+        <label class="col small">מהירות השיר<input class="field tnum" id="bpm" type="number" min="40" max="220" step="0.01" value="${set.bpm}" style="width:90px"></label>
         <button class="btn" id="tap">👆 הקשה לקצב</button>
         <label class="col small grow">הפעמה הראשונה אחרי (שניות)<input type="range" id="offset" min="0" max="60" step="0.05" value="${set.offset}" aria-label="תחילת הפעמה הראשונה"><span class="tnum" id="offLbl">${set.offset.toFixed(2)}</span></label>
       </div>
       <div class="row" style="gap:6px;flex-wrap:wrap" id="fine"><button class="btn sm" data-nudge="-0.1">‎-0.1</button><button class="btn sm" data-nudge="-0.02">‎-0.02</button><button class="btn sm" data-nudge="0.02">‎+0.02</button><button class="btn sm" data-nudge="0.1">‎+0.1</button>
-        <button class="btn sm" id="mark" disabled>🎯 עכשיו הפעמה הראשונה</button></div>
-      <p class="small muted" id="chartTip" hidden>בוחרים את התווים, לוחצים נגן, ולוחצים "עכשיו הפעמה הראשונה" בדיוק כשתיבה 1 מתחילה בשיר. אחר כך מתקנים קצת עם הכפתורים. ריתמו זוכר את הזמן לכל שיר.</p>
+        <button class="btn sm" id="mark" disabled>🎯 עכשיו הפעמה הראשונה</button><button class="btn sm" id="auto" disabled>🪄 סנכרון אוטומטי</button></div>
+      <p class="small" id="syncLbl" hidden></p>
+      <p class="small muted" id="chartTip" hidden>בוחרים קובץ ואת התווים של אותו שיר, וריתמו מוצא לבד את המהירות ואת הפעמה הראשונה. אם התווים קצת לפני או אחרי השיר, מתקנים עם הכפתורים. ריתמו זוכר את זה לכל שיר.</p>
       <label class="col small" id="grooveRow">מקצב להציג<select class="field" id="groove">${Object.keys(GROOVES).map(g => `<option value="${g}" ${g === set.groove ? 'selected' : ''}>${GROOVE_HE[g] || g}</option>`).join('')}</select></label>
       <label class="row small" style="gap:6px"><input type="checkbox" id="click" ${set.click ? 'checked' : ''}> מטרונום עם השיר</label>
     </div>
@@ -138,14 +139,27 @@ export async function ownFile(p, back) {
   const showChart = () => {
     chart = set.chart ? charts.find(s => s.id === set.chart) : null;
     $('#ogrid').hidden = !!chart; $('#grooveRow').hidden = !!chart; $('#olane').hidden = !chart; $('#chartTip').hidden = !chart;
-    if (!chart) { bars = []; grid(); return; }
+    if (!chart) { bars = []; $('#syncLbl').hidden = true; $('#auto').disabled = true; grid(); return; }
     bars = songBars(chart); curBar = -1;
-    set.bpm = chart.bpm; $('#bpm').value = chart.bpm;
+    set.bpm = set.bpms[chart.id] || chart.bpm; $('#bpm').value = set.bpm;
     setOffset(set.offsets[chart.id] ?? 0);
+    $('#auto').disabled = !buf;
+    if (buf) autoSync();
     $('#olaneIn').style.width = `${bars.length * CHART_W + 40}px`;
     $('#olaneIn').innerHTML = chartLane(bars) + '<div class="lhead" id="ohead"></div>';
     placeChart(0, 0);
   };
+  // finds the song's tempo and the moment of its first bar in the file (the beat grid that best lands on the drums)
+  function autoSync() {
+    if (!buf || !chart) return;
+    const n = buf.length, mono = new Float32Array(n), chs = buf.numberOfChannels;
+    for (let c = 0; c < chs; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / chs; }
+    const r = findSync(onsetEnvelope(mono, buf.sampleRate), chart.bpm);
+    const lbl = $('#syncLbl'); lbl.hidden = false;
+    if (!r) { lbl.textContent = 'לא הצלחתי למצוא את הקצב בקובץ. אפשר לסמן את הפעמה הראשונה עם 🎯 בזמן הניגון.'; return; }
+    set.bpm = r.bpm; set.bpms[chart.id] = r.bpm; $('#bpm').value = r.bpm; setOffset(r.offset);
+    lbl.textContent = `🪄 סונכרן: תיבה 1 מתחילה אחרי ${r.offset.toFixed(2)} שניות, ${r.bpm} פעימות בדקה. אם התווים קצת לפני או אחרי השיר, מתקנים עם הכפתורים למעלה.`;
+  }
   showChart();
   const stop = () => {
     if (!src) return;
@@ -181,11 +195,12 @@ export async function ownFile(p, back) {
   $('#file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     stop(); await audio.init();
-    try { buf = await audio.ctx.decodeAudioData(await f.arrayBuffer()); name = f.name; $('#fname').textContent = `🎵 ${name} · ${Math.round(buf.duration)} שניות`; $('#go').disabled = false; }
+    try { buf = await audio.ctx.decodeAudioData(await f.arrayBuffer()); name = f.name; $('#fname').textContent = `🎵 ${name} · ${Math.round(buf.duration)} שניות`; $('#go').disabled = false; if (chart) { $('#auto').disabled = false; autoSync(); } }
     catch (err) { buf = null; $('#fname').textContent = 'את הקובץ הזה אי אפשר לנגן. נסו קובץ mp3 או m4a.'; $('#go').disabled = true; }
   };
   $('#chart').onchange = e => { set.chart = e.target.value; store.save(); showChart(); };
-  $('#bpm').onchange = e => { set.bpm = Math.max(40, Math.min(220, +e.target.value || 100)); store.save(); };
+  $('#auto').onclick = () => autoSync();
+  $('#bpm').onchange = e => { set.bpm = Math.max(40, Math.min(220, +e.target.value || 100)); if (chart) set.bpms[chart.id] = set.bpm; store.save(); };
   $('#tap').onclick = () => { taps.push(performance.now() / 1000); taps = taps.slice(-8); const b = tapTempo(taps); if (b) { set.bpm = b; $('#bpm').value = b; store.save(); } };
   $('#offset').oninput = e => setOffset(+e.target.value);
   $$('[data-nudge]').forEach(b => b.onclick = () => setOffset(set.offset + +b.dataset.nudge));
