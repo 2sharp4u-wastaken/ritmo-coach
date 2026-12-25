@@ -1,5 +1,5 @@
 // Microphone setup and calibration flow (first run, new surface, or from the parents' area).
-import { audio, measureNoise, loopbackLatency, tapLatency, measureClickBleed, DRUM_HE, SURFACE_HE, drumOf, padOf } from './audio.js';
+import { audio, measureNoise, loopbackLatency, tapLatency, measureClickBleed, DRUM_HE, SURFACE_HE, drumOf, padOf, KEYS_HELP } from './audio.js';
 import { APP_VERSION } from './version.js';
 import { render, coachHTML, say, $, sleep, esc, mood, toast } from './ui.js';
 import * as store from './store.js';
@@ -54,8 +54,17 @@ export function micErrorHTML(reason) {
     nokit: 'הדפדפן לא רואה תופים. חברו את מודול התופים למחשב בכבל USB, הדליקו אותו, ולחצו שוב. אם המודול חובר אחרי שהדף נפתח, רעננו את הדף. תוכנה אחרת שרואה את התופים (למשל BFD Player) לא מספיקה: גם הדפדפן צריך לראות אותם.',
     midibusy: 'הדפדפן רואה את התופים, אבל תוכנה אחרת תופסת אותם. ב-Windows רק תוכנה אחת יכולה להשתמש בתופים בכל רגע: סגרו את BFD Player (או כל תוכנת תופים אחרת), ולחצו שוב.',
   }[reason] || 'משהו השתבש עם המיקרופון.';
-  return `<div class="notice err"><b>להורים:</b> ${esc(msg)}</div>`;
+  const keys = ['nokit', 'midibusy', 'mididenied', 'nomidi'].includes(reason) && device() === 'desktop';
+  return `<div class="notice err"><b>להורים:</b> ${esc(msg)}</div>${keys ? `<div class="col" style="gap:6px"><button class="btn" data-usekeys>⌨️ לבדוק עם מקלדת המחשב במקום תופים</button><span class="small muted">${esc(KEYS_HELP)}</span></div>` : ''}`;
 }
+// the keyboard stand-in: turn it on, then go back the way the screen offers, so the next try starts with it
+if (typeof document !== 'undefined') document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-usekeys]'); if (!b) return;
+  audio.useKeys();
+  toast('המקלדת משמשת עכשיו כתופים, עד שמרעננים את הדף. ' + KEYS_HELP, 6000);
+  const card = b.closest('.card') || document;
+  const go = card.querySelector('#retry, #back, #back2'); if (go && go !== b) go.click();
+});
 
 // ---------- what the browser sees of the electronic kit ----------
 // For parents when the kit won't connect: the browser, MIDI support and permission, every MIDI input with its state,

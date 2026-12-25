@@ -89,9 +89,26 @@ class Engine {
   // ---------- electronic drum kit (USB-MIDI, e.g. Alesis Surge) ----------
   // Each pad sends a note with its velocity; a hit becomes the same 'onset' event the microphone gives,
   // plus which drum it was. Needs Web MIDI: Chrome or Edge on a computer.
+  // ---------- the computer's keyboard as a stand-in kit ----------
+  // For testing when the kit can't connect: each key sends the note its pad would, through the same path as the kit.
+  // Keys go by position (event.code), so they work on a Hebrew layout too. Stays on until the page is reloaded.
+  useKeys() {
+    this.keys = true;
+    if (this.keysHooked) return; this.keysHooked = true;
+    window.addEventListener('keydown', e => {
+      if (!this.keys || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
+      const note = KEY_NOTE[e.code]; if (!note) return;
+      e.preventDefault();
+      if (this.midiStats) this.midiStats.raw++;
+      this._midiMsg({ data: [0x90, note, 100], timeStamp: performance.now() });
+    });
+  }
   async startMidi() {
     await this.init();
     this.input = 'midi';
+    if (this.keys) { this.midiStats = this.midiStats || { raw: 0, notes: 0, err: '' }; return { ok: true, names: ['מקלדת המחשב'] }; }
     if (!this.midi) {
       if (!navigator.requestMIDIAccess) return { ok: false, reason: 'nomidi' };
       if (!window.isSecureContext) return { ok: false, reason: 'insecure' };
@@ -117,7 +134,7 @@ class Engine {
   }
   // every MIDI message from any input, before any filtering: for the parents' "what the browser sees" check
   onRawMidi(fn) { this.rawHandlers = this.rawHandlers || new Set(); this.rawHandlers.add(fn); return () => this.rawHandlers.delete(fn); }
-  midiNames() { return (this.midiInputs || []).filter(i => i.state !== 'disconnected').map(i => i.name); }
+  midiNames() { return this.keys ? ['מקלדת המחשב'] : (this.midiInputs || []).filter(i => i.state !== 'disconnected').map(i => i.name); }
   useMic() { this.input = 'mic'; }
   // how late a hit on the kit lands after the click is scheduled: the speakers' delay, plus the module's few ms
   kitLatency() { return ((this.ctx && (this.ctx.outputLatency || this.ctx.baseLatency)) || 0.01) + 0.004; }
@@ -259,6 +276,9 @@ const TOMS = { tom1: [48, 50], tom2: [45, 47], tom3: [43, 58], tom4: [39, 41] };
 const NOTE_DRUM = {}; Object.entries(DRUMS).forEach(([d, ns]) => ns.forEach(n => NOTE_DRUM[n] = d));
 const NOTE_PAD = {}; Object.entries(TOMS).forEach(([d, ns]) => ns.forEach(n => NOTE_PAD[n] = d));
 export const drumOf = note => NOTE_DRUM[note] || 'other';
+// keyboard stand-in: Space or B bass, F or G snare, H or J hi-hat, C crash, R ride, T Y U toms, V hi-hat pedal
+export const KEY_NOTE = { Space: 36, KeyB: 36, KeyF: 38, KeyG: 38, KeyH: 42, KeyJ: 42, KeyC: 49, KeyR: 51, KeyT: 48, KeyY: 45, KeyU: 43, KeyV: 44 };
+export const KEYS_HELP = 'רווח = בס · F = סנר · H = היי-האט · C = קראש · R = רייד · T Y U = טומים';
 // the pad that was hit: like drumOf, but a tom says which one
 export const padOf = note => NOTE_PAD[note] || drumOf(note);
 export const DRUM_HE = { kick: 'בס', snare: 'סנר', hat: 'היי-האט', pedal: 'פדל היי-האט', splash: 'ספלאש (פדל)', tom: 'טום', crash: 'קראש', ride: 'רייד', other: 'אחר',
