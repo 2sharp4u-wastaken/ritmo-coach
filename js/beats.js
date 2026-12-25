@@ -95,7 +95,8 @@ function finishLog(G, p, log) {
 
 // ---------- one pattern ----------
 // Opening a pattern starts listening right away; the arrows flip to the neighbouring pattern without stopping the sound.
-function itemScreen(G, p, item, onExit, log, result = null, { listen = false } = {}) {
+// While a graded take runs, the arrows still work: they end the take and start one on the neighbouring pattern.
+function itemScreen(G, p, item, onExit, log, result = null, { listen = false, autoPlay = false } = {}) {
   const st = gameState(G, p, item.id), idx = G.items.indexOf(item);
   const prev = G.items[idx - 1], next = G.items[idx + 1];
   let bpm = st.bpm || startOf(G, p, item);
@@ -122,7 +123,8 @@ function itemScreen(G, p, item, onExit, log, result = null, { listen = false } =
   $('#slower').onclick = () => setBpm(bpm - STEP);
   $('#faster').onclick = () => setBpm(bpm + STEP);
   $('#back').onclick = () => { stopLoop(); stopSpeaking(); gameMenu(G, p, onExit, log); };
-  const go = it => it && itemScreen(G, p, it, onExit, log, null, { listen: true });
+  let jumpTo = null;
+  const go = it => { if (!it) return; if (takeAbort) { jumpTo = it; takeAbort(); } else itemScreen(G, p, it, onExit, log, null, { listen: true }); };
   $('#prevItem').onclick = () => go(prev);
   const tog = $('#ntnTog');
   if (tog) tog.onclick = () => {
@@ -136,15 +138,17 @@ function itemScreen(G, p, item, onExit, log, result = null, { listen = false } =
   };
   $('#play').onclick = async () => {
     if (G.kitOnly && p.settings.surface !== 'kit') { say('את המשחק הזה מנגנים על תופים חשמליים. אבא או אמא יכולים לבחור "תופים חשמליים" באזור ההורים.'); return; }
-    stopLoop(); $$('#ctl button, #back, .itemnav button').forEach(b => b.disabled = true);
+    stopLoop(); $$('#ctl button, #back').forEach(b => b.disabled = true);
     await audio.init(); stopSpeaking();
     const hadCalib = !!store.calib(p);
     if (!await prepareMic(p) || !hadCalib) return itemScreen(G, p, item, onExit, log); // calibration replaced the screen
     const m = await playTake(G, p, item, bpm, { bars: BARS });
+    if (jumpTo) return itemScreen(G, p, jumpTo, onExit, log, null, { autoPlay: true });
     if (!m) return itemScreen(G, p, item, onExit, log);
     itemScreen(G, p, item, onExit, log, afterRound(G, p, item, bpm, m, log));
   };
   const btn = $('#listen');
+  if (autoPlay) { $('#play').click(); return; }
   if (listen || loop) audio.init().then(() => { if (document.contains(btn)) { loopTo(G, item, bpm); listenBtn(); } });
   listenBtn();
   if (r) say(r.line, { mood: r.m.stars >= 2 ? 'cheer' : null }).then(() => mood(null));
@@ -169,6 +173,7 @@ function showSlot(G, slot) {
 // The listening loop: plays a pattern on the synth kit, bar after bar, until stopped.
 // loopTo() switches it to another pattern or tempo on the spot, starting a fresh bar.
 let loop = null;
+let takeAbort = null; // ends the graded take that is running (no score)
 function loopTo(G, item, bpm) {
   const fresh = !loop;
   if (fresh) {
@@ -262,12 +267,13 @@ function playTake(G, p, item, bpm, { bars = BARS }) {
     $('#lastResult')?.remove(); $('#ctl').innerHTML = `<div class="row" style="justify-content:center"><span class="chip tnum">🥁 ${bpm}</span><button class="btn" id="stop">⏹ עצור</button></div>`;
     let finished = false;
     const done = val => {
-      if (finished) return; finished = true;
+      if (finished) return; finished = true; takeAbort = null;
       cancelAnimationFrame(raf); offOn(); clearInterval(missT); clearTimeout(endT); audio.config({ enabled: true });
       document.body.dataset.awake = ''; keepAwake(false);
       resolve(val);
     };
     $('#stop').onclick = () => { audio.stopAll(); done(null); };
+    takeAbort = () => { audio.stopAll(); done(null); };
     const endT = setTimeout(() => {
       const secs = round.end - (t0 - COUNT_IN * beatLen);
       store.addPracticeTime(p, secs); store.save();

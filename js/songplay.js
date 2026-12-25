@@ -93,7 +93,8 @@ function recPlayer(rec, t0, fromBar, bpm) {
 }
 
 // ctx.rec: play along with the user's own recording ({ buf, name, offset, bpm }) instead of the app's band; ctx.back: where back goes
-function songScreen(p, song, onExit, result = null, ctx = null) {
+// While it plays (listening or a graded take), the part buttons jump straight to that part.
+function songScreen(p, song, onExit, result = null, ctx = null, autoPlay = false) {
   const rec = ctx && ctx.rec;
   BAR_W = rec ? 250 : 196;
   const st = songState(p, song.id), style = STYLE_BY_ID[song.style], bars = songBars(song);
@@ -138,13 +139,20 @@ function songScreen(p, song, onExit, result = null, ctx = null) {
   fillBtSlot();
   if (result && result.m.marks) result.m.marks.forEach(x => markCell(x, x.j));
   const refresh = () => { stop(); songScreen(p, song, onExit, result, ctx); };
-  $$('[data-sec]').forEach(b => b.onclick = () => { set.sec = +b.dataset.sec; store.save(); refresh(); });
+  let mode = '', jump = false;
+  $$('[data-sec]').forEach(b => b.onclick = () => {
+    set.sec = +b.dataset.sec; store.save();
+    $$('[data-sec]').forEach(x => x.classList.toggle('sel', x === b));
+    if (mode === 'listen') { stop(); startListen(); }
+    else if (mode === 'take' && songAbort) { jump = true; songAbort(); }
+    else refresh();
+  });
   $('#ntnTog').onclick = () => { p.settings.notation = !ntnOn(p); store.save(); refresh(); };
   $$('[data-lvl]').forEach(b => b.onclick = () => { const next = fam.songs.find(x => x.id === b.dataset.lvl); if (!next || next.id === song.id) return; stop(); songScreen(p, next, onExit, null, ctx); });
   $$('[data-speed]').forEach(b => b.onclick = () => { set.speed = +b.dataset.speed; store.save(); refresh(); });
   if ($('#melody')) $('#melody').onchange = e => { set.melody = e.target.checked; store.save(); };
   if ($('#loop')) $('#loop').onchange = e => { set.loop = e.target.checked; store.save(); };
-  const stop = () => { if (player) player.stop(); player = null; cancelAnimationFrame(raf); document.body.dataset.awake = ''; keepAwake(false); };
+  const stop = () => { if (player) player.stop(); player = null; mode = ''; cancelAnimationFrame(raf); document.body.dataset.awake = ''; keepAwake(false); };
   $('#back').onclick = () => { stop(); stopSpeaking(); if (ctx && ctx.back) ctx.back(); else songsMenu(p, onExit); };
   // the band: bass, chords and melody of each bar, plus the drum part when listening
   const band = (from, to, withDrums, loop) => {
@@ -165,28 +173,37 @@ function songScreen(p, song, onExit, result = null, ctx = null) {
     };
     draw();
   };
-  $('#listen').onclick = async () => {
-    if (player) { stop(); $('#listen').textContent = '🔊 להקשיב'; return; }
-    await audio.init(); stopSpeaking(); audio.setMusicVolume((p.settings.backing || {}).vol ?? 0.7);
+  let listenT = 0;
+  const startListen = () => {
     const [from, to] = range(), loop = set.loop && !rec;
     let t0;
     if (rec) { t0 = audio.now() + 0.2 + (from === 0 ? rec.offset : 0); player = recPlayer(rec, t0, from, bpmNow()); }
     else { const { bars: list } = band(from, to, true, loop); t0 = audio.now() + 0.2; player = new Player(audio, { bpm: bpmNow(), bars: list, drums: false }); player.play(t0); }
     follow(t0, from, to - from, loop);
-    $('#listen').textContent = '⏹ עצור'; document.body.dataset.awake = '1'; keepAwake(true);
-    if (!loop) setTimeout(() => { if (player && !player.playing) { stop(); if (document.contains($('#listen'))) $('#listen').textContent = '🔊 להקשיב'; } }, ((to - from) * 240 / bpmNow() + 1) * 1000);
+    mode = 'listen'; $('#listen').textContent = '⏹ עצור'; document.body.dataset.awake = '1'; keepAwake(true);
+    clearTimeout(listenT);
+    const mine = player;
+    if (!loop) listenT = setTimeout(() => { if (player === mine && player && !player.playing) { stop(); if (document.contains($('#listen'))) $('#listen').textContent = '🔊 להקשיב'; } }, ((to - from) * 240 / bpmNow() + 1) * 1000);
+  };
+  $('#listen').onclick = async () => {
+    if (player) { stop(); $('#listen').textContent = '🔊 להקשיב'; return; }
+    await audio.init(); stopSpeaking(); audio.setMusicVolume((p.settings.backing || {}).vol ?? 0.7);
+    startListen();
   };
   $('#play').onclick = async () => {
     { const [a, b] = range(); if (!bars.slice(a, b).some(x => Object.values(x.rows).some(v => v.length))) return toast('בחלק הזה התופים שותקים. בחרו חלק אחר.'); }
-    stop(); $$('#opts button, #opts input, #back, #listen, #play').forEach(b => b.disabled = true);
+    stop(); $$('#opts button:not([data-sec]), #opts input, #back, #listen, #play').forEach(b => b.disabled = true);
     await audio.init(); stopSpeaking();
     const hadCalib = !!store.calib(p);
     if (!await prepareMic(p) || !hadCalib) return songScreen(p, song, onExit, null, ctx);
+    mode = 'take';
     const m = await take(p, song, bars, range(), bpmNow(), band, follow, h => (player = h), rec);
-    player = null; cancelAnimationFrame(raf);
+    player = null; mode = ''; cancelAnimationFrame(raf);
+    if (jump) return songScreen(p, song, onExit, null, ctx, true);
     if (!m) return songScreen(p, song, onExit, result, ctx);
     songScreen(p, song, onExit, afterTake(p, song, m, rec ? { ...set, speed: 100 } : set), ctx);
   };
+  if (autoPlay) { $('#play').click(); return; }
   if (result) say(result.line, { mood: result.m.stars >= 2 ? 'cheer' : null }).then(() => mood(null));
   else say(st.plays ? `ממשיכים עם ${song.title}. מוכן?` : 'קודם תקשיב לשיר עם התופים, ואז תנגן את התופים בעצמך.');
 }
@@ -232,6 +249,7 @@ async function prepareMic(p) {
   return true;
 }
 
+let songAbort = null; // ends the graded take that is running (no score)
 function take(p, song, bars, [from, to], bpm, band, follow, setPlayer, rec = null) {
   return new Promise(resolve => {
     const c = store.calib(p) || { latency: 0.08, bleed: 0 }, style = STYLE_BY_ID[song.style];
@@ -260,12 +278,13 @@ function take(p, song, bars, [from, to], bpm, band, follow, setPlayer, rec = nul
     $('#ctl').innerHTML = `<span class="chip tnum">🥁 ${bpm}</span><button class="btn" id="stop">⏹ עצור</button>`;
     let finished = false;
     const done = val => {
-      if (finished) return; finished = true;
+      if (finished) return; finished = true; songAbort = null;
       player.stop(); offOn(); clearInterval(missT); clearTimeout(endT); audio.config({ enabled: true });
       document.body.dataset.awake = ''; keepAwake(false);
       resolve(val);
     };
     $('#stop').onclick = () => done(null);
+    songAbort = () => done(null);
     const endT = setTimeout(() => {
       const secs = round.end - (t0 - 4 * 60 / bpm);
       store.addPracticeTime(p, secs);
