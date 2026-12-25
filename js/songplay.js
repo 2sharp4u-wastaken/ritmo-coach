@@ -7,7 +7,7 @@ import * as store from './store.js';
 import { render, coachHTML, say, mood, $, $$, esc, confetti, keepAwake, starsHTML, stopSpeaking, toast } from './ui.js';
 import { calibrationFlow, ensureMic, applyCalib, micErrorHTML, btSlotHTML, fillBtSlot } from './calib.js';
 import { STYLE_BY_ID, Player } from './backing.js';
-import { SONGS, SONG_BY_ID, songBars, rowList, songRound } from './songs.js';
+import { SONGS, SONG_BY_ID, songBars, rowList, songRound, groupSongs } from './songs.js';
 import { songEditor, exportSongs, importSongs, ownFile } from './songedit.js';
 
 const SPEEDS = [60, 75, 90, 100], BAR_W = 196;
@@ -24,19 +24,30 @@ export const songStars = p => allSongs(p).reduce((a, s) => a + songState(p, s.id
 export const allSongs = () => [...SONGS, ...store.customSongs()];
 const songById = id => SONG_BY_ID[id] || store.customSongs().find(s => s.id === id);
 
+// the level of a written song to open: the one played last, else the first
+function levelPick(p, g) { const id = (p.settings.songLevel || {})[g.key]; return g.songs.find(x => x.id === id) || g.songs[0]; }
+const familyOf = song => groupSongs(allSongs()).find(g => g.songs.some(x => x.id === song.id));
+
 let log = null;
 export function songsMenu(p, onExit) {
   if (!log) log = { ts: Date.now(), rounds: 0, xp: 0, best: 0, seconds: 0 };
   const card = s => { const st = songState(p, s.id), style = STYLE_BY_ID[s.style];
     return `<button class="songcard" data-song="${s.id}"><span class="row" style="gap:8px"><span class="sic">${style ? style.icon : '🎵'}</span><b class="grow">${esc(s.title)}</b>${st.plays ? starsHTML(st.stars) : ''}</span>
       <small class="muted">${esc(s.credit || '')}</small><small class="tnum">${'🥁'.repeat(s.level || 1)} · ${s.bpm} פעימות בדקה · ${songBars(s).length} תיבות</small></button>`; };
+  // one entry per written song: its levels sit inside it, and it opens on the level played last
+  const mineCard = g => {
+    if (g.songs.length === 1) { const s = g.songs[0]; return card(s).replace('</button>', `<span class="row"><span class="btn sm" data-edit="${s.id}" role="button">✏️ עריכה</span></span></button>`); }
+    const s = levelPick(p, g), best = Math.max(...g.songs.map(x => songState(p, x.id).stars)), played = g.songs.some(x => songState(p, x.id).plays), style = STYLE_BY_ID[s.style];
+    return `<button class="songcard" data-song="${s.id}"><span class="row" style="gap:8px"><span class="sic">${style ? style.icon : '🎵'}</span><b class="grow">${esc(g.name)}</b>${played ? starsHTML(best) : ''}</span>
+      <small class="muted">${esc(s.credit || '')}</small><small class="tnum">${g.songs.length} שלבים · ${s.bpm} פעימות בדקה · ${songBars(s).length} תיבות</small>
+      <span class="row"><span class="btn sm" data-edit="${s.id}" role="button">✏️ עריכת שלב ${g.steps[g.songs.indexOf(s)]}</span></span></button>`; };
   const pd = SONGS.filter(s => /נחלת הכלל/.test(s.credit)), orig = SONGS.filter(s => !/נחלת הכלל/.test(s.credit)), mine = store.customSongs();
   render(`
     <div class="row"><button class="iconbtn" id="back" aria-label="חזרה">→</button><h2 class="grow">🎼 שירים</h2><span class="chip">⭐ ${songStars(p)} / ${allSongs().length * 3}</span></div>
     ${coachHTML('בוחרים שיר, מקשיבים איך התופים נשמעים, ואז מנגנים עם הלהקה.')}
     <h3>שירים ישנים שכולם מכירים</h3><div class="songlist">${pd.map(card).join('')}</div>
     <h3>שירים מקוריים של ריתמו</h3><div class="songlist">${orig.map(card).join('')}</div>
-    <h3>שירים שכתבנו</h3>${mine.length ? `<div class="songlist">${mine.map(s => card(s).replace('</button>', `<span class="row"><span class="btn sm" data-edit="${s.id}" role="button">✏️ עריכה</span></span></button>`)).join('')}</div>` : '<p class="muted small">עוד אין. אפשר לכתוב שיר משלכם: חלקים, אקורדים ומה המתופף מנגן.</p>'}
+    <h3>שירים שכתבנו</h3>${mine.length ? `<div class="songlist">${groupSongs(mine).map(mineCard).join('')}</div>` : '<p class="muted small">עוד אין. אפשר לכתוב שיר משלכם: חלקים, אקורדים ומה המתופף מנגן.</p>'}
     <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="newSong">✏️ שיר חדש</button><button class="btn" id="own">🎧 לנגן עם שיר משלי</button>
       ${mine.length ? '<button class="btn quiet" id="expSongs">שמירת השירים לקובץ</button>' : ''}<label class="btn quiet" for="impSongs">טעינת שירים מקובץ</label><input type="file" id="impSongs" accept="application/json,.json" hidden></div>
     <p class="muted small">את השירים הישנים כתבו לפני יותר ממאה שנה, אז מותר לנגן אותם. הליווי והמנגינה מתנגנים מהאפליקציה עצמה.</p>`);
@@ -65,6 +76,8 @@ function laneHTML(bars) {
 
 function songScreen(p, song, onExit, result = null) {
   const st = songState(p, song.id), style = STYLE_BY_ID[song.style], bars = songBars(song);
+  const fam = familyOf(song);
+  if (fam && fam.songs.length > 1) { (p.settings.songLevel = p.settings.songLevel || {})[fam.key] = song.id; store.save(); }
   const set = p.settings.songPlay || (p.settings.songPlay = { speed: 100, melody: true, loop: false, sec: -1 });
   if (set.sec >= song.sections.length) set.sec = -1;
   const range = () => {
@@ -87,6 +100,7 @@ function songScreen(p, song, onExit, result = null) {
     </div>
     ${result ? resultHTML(result) : ''}
     <div class="card col" id="opts">
+      ${fam && fam.songs.length > 1 ? `<div class="row secrow"><span class="small">שלב:</span>${fam.songs.map((x, i) => `<button class="btn sm ${x.id === song.id ? 'sel' : ''}" data-lvl="${esc(x.id)}">שלב ${fam.steps[i]}</button>`).join('')}</div>` : ''}
       <div class="row secrow"><span class="small">חלק:</span><button class="btn sm ${set.sec < 0 ? 'sel' : ''}" data-sec="-1">כל השיר</button>${song.sections.map((s, i) => `<button class="btn sm ${set.sec === i ? 'sel' : ''}" data-sec="${i}">${esc(s.name)}</button>`).join('')}</div>
       <div class="row secrow"><span class="small">מהירות:</span>${SPEEDS.map(v => `<button class="btn sm ${set.speed === v ? 'sel' : ''}" data-speed="${v}">${v}%</button>`).join('')}</div>
       <div class="row small" style="gap:14px;flex-wrap:wrap">
@@ -101,6 +115,7 @@ function songScreen(p, song, onExit, result = null) {
   if (result && result.m.marks) result.m.marks.forEach(x => markCell(x, x.j));
   const refresh = () => { stop(); songScreen(p, song, onExit, result); };
   $$('[data-sec]').forEach(b => b.onclick = () => { set.sec = +b.dataset.sec; store.save(); refresh(); });
+  $$('[data-lvl]').forEach(b => b.onclick = () => { const next = fam.songs.find(x => x.id === b.dataset.lvl); if (!next || next.id === song.id) return; stop(); songScreen(p, next, onExit); });
   $$('[data-speed]').forEach(b => b.onclick = () => { set.speed = +b.dataset.speed; store.save(); refresh(); });
   $('#melody').onchange = e => { set.melody = e.target.checked; store.save(); };
   $('#loop').onchange = e => { set.loop = e.target.checked; store.save(); };

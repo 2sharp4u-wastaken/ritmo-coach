@@ -185,3 +185,19 @@ export function chartPos(el, bpm, nBars) {
   if (b >= nBars) return { bar: nBars - 1, frac: 1, before: false, done: true };
   return { bar: Math.floor(b), frac: b % 1, before: false, done: false };
 }
+
+// Levels of one song: written songs whose titles end in "- שלב N" (or "- Level N"), or that share a `group` field,
+// show as one entry with a level switch. Anything else is its own group of one.
+const LEVEL_RE = /^(.*?)\s*[-–]\s*(?:שלב|level)\s*(\d+)\s*$/i;
+export function songFamily(s) {
+  const m = String(s.title || '').match(LEVEL_RE);
+  const name = s.group ? String(s.group) : m ? m[1].trim() : String(s.title || '');
+  const step = m ? +m[2] : (+s.step || +s.level || 1);
+  return { key: s.group || m ? 'g:' + name : 'id:' + s.id, name, step };
+}
+export function groupSongs(list) {
+  const out = [], by = {};
+  list.forEach(s => { const f = songFamily(s); if (!by[f.key]) out.push(by[f.key] = { key: f.key, name: f.name, songs: [] }); by[f.key].songs.push({ song: s, step: f.step }); });
+  out.forEach(g => { g.songs.sort((a, b) => a.step - b.step); g.steps = g.songs.map(x => x.step); g.songs = g.songs.map(x => x.song); });
+  return out;
+}
