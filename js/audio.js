@@ -121,7 +121,9 @@ class Engine {
     this.midiHandlers.forEach(h => h({ note, vel, drum, pad }));
     // the splash comes from moving the hi-hat pedal without a stick: never a stroke
     if (drum === 'splash' || this.input !== 'midi' || this.inputOff) return;
-    const ago = Math.max(0, performance.now() - (e.timeStamp || performance.now())) / 1000;
+    // how long ago the module sent it; a time stamp from another clock (or none) would place the hit far in the past
+    let ago = Math.max(0, performance.now() - (e.timeStamp || performance.now())) / 1000;
+    if (ago > 0.5) ago = 0;
     // the hi-hat pedal "chick" is passed on too (the left-foot game grades it); hand games skip drum 'pedal'
     const m = { type: 'onset', time: this.now() - ago, peak: vel / 127, drum, pad, note, midi: true };
     this.onsetHandlers.forEach(h => h(m));

@@ -152,23 +152,32 @@ export async function guidedCheck(p, need = 3) {
     <p class="muted small" id="ckMsg">מקשיב...</p>
     <div class="row" style="justify-content:center" id="ckBtns" hidden>${kit ? '' : '<button class="btn" id="ckRecal">כיול מחדש</button>'}<button class="btn" id="ckRetry">נסה שוב</button><button class="btn quiet" id="ckSkip">להמשיך בכל זאת</button></div></div><div id="ckDiag"></div>`);
   say(kit ? 'בדיקה אחרונה: תכה על תוף שלוש פעמים.' : `בדיקה אחרונה: תכה ${need} מכות, ואני אראה לך שאני שומע.`);
-  let n = 0;
-  const heard = await new Promise(res => {
-    const off = audio.onOnset(o => {
-      const d = $('#dots'); if (d && d.children[n]) d.children[n].classList.add('on'); n++;
-      if (o.midi && $('#ckDrum')) $('#ckDrum').textContent = DRUM_HE[o.pad] || DRUM_HE[o.drum] || '';
-      if (n >= need) { off(); clearTimeout(t); res(true); }
-    });
-    const t = setTimeout(() => { off(); res(false); }, 12000);
-  });
-  if (heard) { mood('cheer'); audio.sfx('soft'); $('#ckMsg').textContent = 'שומע אותך מצוין ✓'; await say('שומע אותך מצוין!'); mood(null); return 'ok'; }
+  // One listener for the whole check. On an electronic kit it counts every pad hit straight from the kit (the MIDI note
+  // itself, not the timing path), and it keeps listening after a miss: hits that come in then still pass the check.
+  let n = 0, onDone = null;
+  const hit = label => {
+    const d = $('#dots'); if (d && d.children[n]) d.children[n].classList.add('on'); n++;
+    if (label && $('#ckDrum')) $('#ckDrum').textContent = label;
+    if (n >= need && onDone) onDone();
+  };
+  const off = kit
+    ? audio.onMidi(({ drum, pad }) => { if (drum !== 'splash') hit(DRUM_HE[pad] || DRUM_HE[drum] || ''); })
+    : audio.onOnset(() => hit(''));
+  const heard = await new Promise(res => { onDone = () => { clearTimeout(t); res(true); }; const t = setTimeout(() => res(false), kit ? 30000 : 12000); });
+  const pass = async () => { off(); mood('cheer'); audio.sfx('soft'); $('#ckMsg').textContent = 'שומע אותך מצוין ✓'; $('#ckBtns').hidden = true; await say('שומע אותך מצוין!'); mood(null); return 'ok'; };
+  if (heard) return pass();
   $('#ckMsg').textContent = n ? `שמעתי רק ${n} מכות.` : 'לא שמעתי אף מכה.';
   $('#ckBtns').hidden = false;
-  await say(kit ? 'לא שמעתי את התופים. בדקו שהמודול דלוק ומחובר בכבל.' : 'לא שמעתי מספיק. אולי המיקרופון מכוסה, או שהמכשיר רחוק מדי.');
+  say(kit ? 'לא שמעתי את התופים. בדקו שהמודול דלוק ומחובר בכבל.' : 'לא שמעתי מספיק. אולי המיקרופון מכוסה, או שהמכשיר רחוק מדי.');
   if (!kit) $('#ckMsg').textContent += ' נסו לקרב את המכשיר, לבדוק שהמיקרופון לא מכוסה, או לכייל מחדש.';
   const diagOff = kit ? await kitDiag($('#ckDiag')) : null; // the kit connected but no hits came: show what arrives
-  const a = await new Promise(res => { $('#ckRetry').onclick = () => res('retry'); $('#ckSkip').onclick = () => res('skip'); if ($('#ckRecal')) $('#ckRecal').onclick = () => res('recal'); });
+  const a = await new Promise(res => {
+    onDone = () => res('heard'); if (n >= need) res('heard');
+    $('#ckRetry').onclick = () => res('retry'); $('#ckSkip').onclick = () => res('skip'); if ($('#ckRecal')) $('#ckRecal').onclick = () => res('recal');
+  });
   if (diagOff) diagOff();
+  if (a === 'heard') { $('#ckDiag').innerHTML = ''; return pass(); }
+  off();
   if (a === 'retry') return guidedCheck(p, need);
   return a;
 }
