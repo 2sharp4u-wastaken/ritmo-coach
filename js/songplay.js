@@ -10,6 +10,7 @@ import { STYLE_BY_ID, Player } from './backing.js';
 import { SONGS, SONG_BY_ID, songBars, rowList, songRound, groupSongs, ROW_ORDER, ROW_NAMES } from './songs.js';
 import { songEditor, exportSongs, importSongs, ownFile } from './songedit.js';
 import { notationSVG, songBarNotation, markNote } from './notation.js';
+import { songBuilder } from './songbuild.js';
 
 const SPEEDS = [60, 75, 90, 100];
 let BAR_W = 196; // wider bars on the big chart (playing with a recording)
@@ -50,7 +51,7 @@ export function songsMenu(p, onExit) {
     <h3>שירים ישנים שכולם מכירים</h3><div class="songlist">${pd.map(card).join('')}</div>
     <h3>שירים מקוריים של ריתמו</h3><div class="songlist">${orig.map(card).join('')}</div>
     <h3>שירים שכתבנו</h3>${mine.length ? `<div class="songlist">${groupSongs(mine).map(mineCard).join('')}</div>` : '<p class="muted small">עוד אין. אפשר לכתוב שיר משלכם: חלקים, אקורדים ומה המתופף מנגן.</p>'}
-    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="newSong">✏️ שיר חדש</button><button class="btn" id="own">🎧 לנגן עם שיר משלי</button>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="newSong">✏️ שיר חדש</button><button class="btn" id="own">🎧 לנגן עם שיר משלי</button><button class="btn" id="build">🎙️ שיר חדש מהקלטה</button>
       ${mine.length ? '<button class="btn quiet" id="expSongs">שמירת השירים לקובץ</button>' : ''}<label class="btn quiet" for="impSongs">טעינת שירים מקובץ</label><input type="file" id="impSongs" accept="application/json,.json" hidden></div>
     <p class="muted small">את השירים הישנים כתבו לפני יותר ממאה שנה, אז מותר לנגן אותם. הליווי והמנגינה מתנגנים מהאפליקציה עצמה.</p>`);
   say('איזה שיר ננגן?');
@@ -68,6 +69,8 @@ export function songsMenu(p, onExit) {
   const openOwn = (pre = {}) => ownFile(p, () => songsMenu(p, onExit), { ...pre,
     play: (song, rec) => songScreen(p, song, onExit, null, { rec, back: () => openOwn({ buf: rec.buf, name: rec.name }) }) });
   $('#own').onclick = () => openOwn();
+  $('#build').onclick = () => songBuilder(p, () => songsMenu(p, onExit),
+    (song, rec) => songScreen(p, song, onExit, null, { rec, back: () => openOwn({ buf: rec.buf, name: rec.name }) }));
   if ($('#expSongs')) $('#expSongs').onclick = exportSongs;
   $('#impSongs').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const n = await importSongs(f); toast(n ? `נטענו ${n} שירים` : 'לא נמצאו שירים בקובץ'); } catch (err) { toast('הקובץ לא תקין'); } songsMenu(p, onExit); };
 }

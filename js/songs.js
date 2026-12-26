@@ -4,7 +4,8 @@
 //
 // A chart: { id, title, credit, style (backing.js), bpm, level, sections: [{ name, bars, chords, groove, fill, crash, melody }] }
 //   chords  one chord per bar, cycled through the section
-//   groove  a GROOVES name: the drummer's part in every bar of the section
+//   groove  a GROOVES name: the drummer's part in every bar of the section, or 'custom' with the part itself in `part`
+//   part    with groove 'custom': { hat: [steps 0-15], snare: [...], kick: [...], ... } written in the song builder
 //   fill    a FILLS name: replaces the groove in the section's last bar
 //   crash   the section's first bar starts on a crash (with the bass drum) instead of the hi-hat
 //   melody  one string per bar, notes as Name+Octave:length in 16ths ("E4:4 G4:2 r:2"), lasting 16 in all
@@ -130,7 +131,8 @@ export function validateSong(s) {
   s.sections.forEach((x, i) => {
     const n = x.name || `חלק ${i + 1}`;
     if (!(x.bars >= 1 && x.bars <= 32)) errs.push(`${n}: בין 1 ל-32 תיבות`);
-    if (!GROOVES[x.groove]) errs.push(`${n}: לא נבחר מקצב`);
+    if (x.groove === 'custom') { if (!validPart(x.part)) errs.push(`${n}: המקצב שכתבתם לא תקין`); }
+    else if (!GROOVES[x.groove]) errs.push(`${n}: לא נבחר מקצב`);
     if (x.fill && !FILLS[x.fill]) errs.push(`${n}: פיל לא מוכר`);
     if (!Array.isArray(x.chords) || !x.chords.length) errs.push(`${n}: חסרים אקורדים`);
     else x.chords.forEach(c => { if (!CHORD_RE.test(c)) errs.push(`${n}: האקורד ${c} לא מוכר`); });
@@ -139,13 +141,19 @@ export function validateSong(s) {
   return errs;
 }
 const CHORD_RE = /^[A-G][#b]?(m(?!aj)|maj7|7|m7|sus4|dim)?7?$/;
+// a drum part written by hand: known drums only, each a list of steps 0 to 15
+export const PART_DRUMS = ['crash', 'ride', 'hat', 'snare', 'tom1', 'tom3', 'kick'];
+export function validPart(part) {
+  return !!part && typeof part === 'object' && !Array.isArray(part) &&
+    Object.entries(part).every(([k, v]) => PART_DRUMS.includes(k) && Array.isArray(v) && v.every(x => Number.isInteger(x) && x >= 0 && x < 16));
+}
 
 // The song bar by bar: section, chord, the drummer's part (rows), melody, and whether it is a fill or a new section.
 export function songBars(song) {
   const out = [];
   song.sections.forEach((s, si) => {
     for (let b = 0; b < s.bars; b++) {
-      const fill = s.fill && b === s.bars - 1, src = fill ? FILLS[s.fill] : GROOVES[s.groove];
+      const fill = s.fill && b === s.bars - 1, src = fill ? FILLS[s.fill] : s.groove === 'custom' ? s.part : GROOVES[s.groove];
       if (!src) throw new Error(`${song.id}: no ${fill ? 'fill ' + s.fill : 'groove ' + s.groove}`);
       const rows = Object.fromEntries(Object.entries(src).map(([k, v]) => [k, [...v]]));
       if (s.crash && b === 0) { // a crash on 1 opens the section
@@ -260,4 +268,35 @@ export function findSync({ env, energy, hop }, bpm) {
   const t0 = first * hop;
   let off = best.phase + Math.round((t0 - best.phase) / beat) * beat; if (off < -0.05) off += beat;
   return { bpm: Math.round(best.bpm * 100) / 100, offset: Math.max(0, Math.round(off * 100) / 100), firstSound: Math.round(t0 * 100) / 100 };
+}
+
+// The song's tempo from its recording alone, 60 to 180: the beat length at which the attacks repeat best,
+// leaning towards the middle of that range so a song isn't read at double or half speed.
+export function estimateTempo({ env, hop }, lo = 60, hi = 180) {
+  const n = env.length; if (n < 50) return null;
+  let mean = 0; for (const v of env) mean += v; mean /= n;
+  const e = Float32Array.from(env, v => v - mean);
+  const score = bpm => {
+    const lag = 60 / bpm / hop, l0 = Math.floor(lag), fr = lag - l0; let s = 0;
+    for (let i = 0; i + l0 + 1 < n; i++) s += e[i] * (e[i + l0] * (1 - fr) + e[i + l0 + 1] * fr);
+    return s;
+  };
+  let best = -Infinity, bestBpm = null;
+  for (let bpm = lo; bpm <= hi; bpm += 0.5) {
+    // a beat also repeats every two beats: count that too, so the half-beat (8th note) loses to the real beat
+    const s = score(bpm) + 0.5 * score(bpm / 2), w = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 105) / 1.1, 2));
+    if (s * w > best) { best = s * w; bestBpm = bpm; }
+  }
+  return bestBpm;
+}
+// Tapped part starts (bar numbers) to sections: whole bars from bar 0 to the end, none longer than 32 bars.
+export function marksToSections(marks, totalBars) {
+  const cuts = [...new Set(marks.map(Math.round))].filter(b => b > 0 && b < totalBars).sort((a, b) => a - b);
+  const edges = [0, ...cuts, totalBars], out = [];
+  for (let i = 0; i + 1 < edges.length; i++) {
+    let from = edges[i]; const to = edges[i + 1];
+    while (to - from > 32) { out.push({ from, bars: 32, part: i }); from += 32; }
+    if (to > from) out.push({ from, bars: to - from, part: i });
+  }
+  return out;
 }

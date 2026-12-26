@@ -63,3 +63,26 @@ test('a silent groove keeps bars without drums in a chart', () => {
   const b = songBars(s); assert.equal(b.length, 3); assert.equal(Object.keys(b[0].rows).length, 0);
   assert.ok(GROOVES.rest);
 });
+
+test('a hand-written drum part plays in its section and must use known drums and steps', async () => {
+  const { validPart } = await import('../js/songs.js');
+  const s = { ...ok(), sections: [{ name: 'בית', bars: 2, chords: ['Am'], groove: 'custom', part: { hat: [0, 4, 8, 12], kick: [0, 6, 8], snare: [4, 12] } }] };
+  assert.deepEqual(validateSong(s), []);
+  assert.deepEqual(songBars(s)[1].rows.kick, [0, 6, 8]);
+  assert.equal(validPart({ cowbell: [0] }), false); assert.equal(validPart({ hat: [16] }), false); assert.equal(validPart(null), false);
+  const bad = { ...ok(), sections: [{ ...s.sections[0], part: { hat: [-1] } }] };
+  assert.ok(validateSong(bad).length);
+});
+test('tapped part starts become whole-bar sections, none over 32 bars', async () => {
+  const { marksToSections } = await import('../js/songs.js');
+  assert.deepEqual(marksToSections([8, 4, 4, 0, 99], 20).map(x => [x.from, x.bars, x.part]), [[0, 4, 0], [4, 4, 1], [8, 12, 2]]);
+  assert.deepEqual(marksToSections([], 70).map(x => x.bars), [32, 32, 6]);
+});
+test('the tempo of a recording is found from the recording alone', async () => {
+  const { estimateTempo } = await import('../js/songs.js');
+  for (const [bpm, start] of [[82, 1.08], [123.6, 0.71], [96, 0.5]]) {
+    const { s, rate } = fakeSong(bpm, start), env = onsetEnvelope(s, rate);
+    const r = findSync(env, estimateTempo(env));
+    assert.ok(Math.abs(r.bpm - bpm) < 0.3, `${r.bpm} vs ${bpm}`); assert.ok(Math.abs(r.offset - start) < 0.04, `${r.offset} vs ${start}`);
+  }
+});

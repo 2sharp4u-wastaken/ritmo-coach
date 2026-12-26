@@ -35,7 +35,7 @@ export function songEditor(p, back, song = null) {
           <label class="row small" style="gap:4px">תיבות<input class="field tnum" data-f="bars" type="number" min="1" max="32" value="${x.bars}" style="width:70px"></label></div>
         <label class="col small">אקורדים, אחד לכל תיבה (חוזרים על עצמם)<input class="field" data-f="chords" dir="ltr" value="${esc(x.chords.join(' '))}" placeholder="C G Am F"></label>
         <div class="row" style="gap:8px;flex-wrap:wrap">
-          <label class="col small grow">מה המתופף מנגן<select class="field" data-f="groove">${Object.keys(GROOVES).map(g => `<option value="${g}" ${g === x.groove ? 'selected' : ''}>${GROOVE_HE[g] || g}</option>`).join('')}</select></label>
+          <label class="col small grow">מה המתופף מנגן<select class="field" data-f="groove">${x.part ? `<option value="custom" ${x.groove === 'custom' ? 'selected' : ''}>✏️ המקצב שכתבתם</option>` : ''}${Object.keys(GROOVES).map(g => `<option value="${g}" ${g === x.groove ? 'selected' : ''}>${GROOVE_HE[g] || g}</option>`).join('')}</select></label>
           <label class="col small grow">בתיבה האחרונה<select class="field" data-f="fill">${Object.keys(FILL_HE).map(f => `<option value="${f}" ${f === (x.fill || '') ? 'selected' : ''}>${FILL_HE[f]}</option>`).join('')}</select></label>
         </div>
         <div class="row" style="justify-content:space-between"><label class="row small" style="gap:6px"><input type="checkbox" data-f="crash" ${x.crash ? 'checked' : ''}> מתחיל בקראש</label>
